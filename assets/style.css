@@ -1,0 +1,48 @@
+/*
+ * CrimeIQ — supplementary stylesheet.
+ * The primary styling is injected at runtime by utils/helpers.py (inject_css)
+ * so it can adapt to the dark/light theme toggle. This file mirrors the static
+ * base tokens and can be loaded with:
+ *   st.markdown(f"<style>{open('assets/style.css').read()}</style>",
+ *               unsafe_allow_html=True)
+ */
+
+:root {
+    --bg: #0f1117;
+    --card: #1e2130;
+    --card2: #252a3d;
+    --text: #e6e9f0;
+    --muted: #8b92a8;
+    --border: #2d3348;
+    --accent: #3b82f6;
+    --red: #ef4444;
+    --orange: #f59e0b;
+    --green: #22c55e;
+}
+
+.glass-card {
+    background: linear-gradient(160deg, rgba(30, 33, 48, 0.8),
+                                rgba(37, 42, 61, 0.6));
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.badge {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.ciq-footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.8rem;
+    border-top: 1px solid var(--border);
+    padding: 18px 0;
+}

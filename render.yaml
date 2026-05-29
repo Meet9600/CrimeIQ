@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: crimeiq
+    env: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: streamlit run main.py --server.port $PORT --server.address 0.0.0.0
+    plan: free # Can be scaled up if higher CPU/RAM is needed for XGBoost training
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.8
+      - key: STREAMLIT_SERVER_HEADLESS
+        value: "true"
+      - key: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+        value: "false"
+    # Optional persistent disk for keeping SQLite logs between deploys
+    disk:
+      name: crimeiq-data
+      mountPath: /app/database
+      sizeGB: 1

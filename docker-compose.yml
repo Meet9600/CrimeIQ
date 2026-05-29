@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  crimeiq:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: crimeiq:latest
+    container_name: crimeiq-app
+    ports:
+      - "8501:8501"
+    restart: unless-stopped
+    environment:
+      - STREAMLIT_SERVER_PORT=8501
+      - STREAMLIT_SERVER_ADDRESS=0.0.0.0
+      - STREAMLIT_SERVER_HEADLESS=true
+    volumes:
+      # Persists SQLite logs (reports, predictions, anomalies) between restarts
+      - crimeiq_db:/app/database
+      # Optional: Mounts models saved directory to persist trained ML models
+      - crimeiq_models:/app/models/saved
+
+volumes:
+  crimeiq_db:
+  crimeiq_models:
