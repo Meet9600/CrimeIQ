@@ -127,7 +127,7 @@ def render(df: pd.DataFrame):
 
     if show_points and len(map_df):
         mc = MarkerCluster(name="Incidents")
-        sample = map_df.sample(min(1500, len(map_df)), random_state=1)
+        sample = map_df.sample(min(400, len(map_df)), random_state=1)
         for _, r in sample.iterrows():
             color = CAT_COLOR.get(r["category"], "blue")
             popup = (f"<b>{r['crime_type']}</b><br>"

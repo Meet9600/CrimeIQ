@@ -97,7 +97,7 @@ def train_classifiers(df: pd.DataFrame) -> dict:
     results = {}
 
     rf = RandomForestClassifier(
-        n_estimators=200, max_depth=18, n_jobs=-1, random_state=42,
+        n_estimators=50, max_depth=12, n_jobs=-1, random_state=42,
         class_weight="balanced_subsample")
     rf.fit(X_tr, y_tr)
     results["RandomForest"] = _score(rf, X_te, y_te)
@@ -106,7 +106,7 @@ def train_classifiers(df: pd.DataFrame) -> dict:
 
     if _HAS_XGB:
         xgb = XGBClassifier(
-            n_estimators=300, max_depth=6, learning_rate=0.1,
+            n_estimators=50, max_depth=4, learning_rate=0.1,
             subsample=0.9, colsample_bytree=0.9, n_jobs=-1,
             tree_method="hist", eval_metric="mlogloss", random_state=42)
         xgb.fit(X_tr, y_tr)
@@ -281,7 +281,7 @@ def detect_anomalies(df: pd.DataFrame, contamination: float = 0.03):
     feats_s = scaler.fit_transform(feats)
 
     iso = IsolationForest(contamination=contamination, random_state=42,
-                          n_estimators=200)
+                          n_estimators=50)
     pred = iso.fit_predict(feats_s)
     scores = -iso.score_samples(feats_s)  # higher = more anomalous
 
