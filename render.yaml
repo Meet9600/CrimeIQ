@@ -12,8 +12,4 @@ services:
         value: "true"
       - key: STREAMLIT_BROWSER_GATHER_USAGE_STATS
         value: "false"
-    # Optional persistent disk for keeping SQLite logs between deploys
-    disk:
-      name: crimeiq-data
-      mountPath: /app/database
-      sizeGB: 1
+
