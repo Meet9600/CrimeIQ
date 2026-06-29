@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{{ tr('Reports') }}</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">Export raw data directly to your device.</p>
+        </div>
+    </div>
+
+    <!-- Report Builder -->
+    <div class="premium-card p-6 border-l-4 border-l-brand-600">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Generate Report Preview') }}</h3>
+        <div class="flex flex-col md:flex-row gap-5 items-end">
+            <div class="w-full md:w-64 flex-shrink-0">
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">{{ tr('Report type') }}</label>
+                <select id="report-type" class="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5 dark:bg-darkbg dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" onchange="toggleZoneSelect(); updateExportLinks()">
+                    <option value="Weekly">{{ tr('Weekly') }}</option>
+                    <option value="Monthly">{{ tr('Monthly') }}</option>
+                    <option value="Zone-specific">{{ tr('Zone-specific') }}</option>
+                </select>
+            </div>
+            <div class="w-full md:w-64 flex-shrink-0 hidden" id="zone-select-container">
+                <label class="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-1.5">{{ tr('Area / Zone') }}</label>
+                <select id="report-zone" class="w-full bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5 dark:bg-darkbg dark:border-gray-600 dark:placeholder-gray-400 dark:text-white" onchange="updateExportLinks()">
+                    {% for a in areas %}
+                    <option value="{{ a }}">{{ tr_data(a) }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="w-full md:w-auto">
+                <button id="btn-preview" onclick="generatePreview()" class="w-full md:w-auto bg-gray-900 dark:bg-gray-700 hover:bg-black dark:hover:bg-gray-600 text-white px-8 py-2.5 rounded-lg font-bold transition-all duration-200 shadow-sm hover:shadow flex items-center justify-center gap-2 h-[42px]">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                    {{ tr('Preview') }}
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Preview Container -->
+    <div id="preview-container" class="hidden space-y-6">
+        <div class="premium-card p-6 bg-brand-50/50 dark:bg-brand-900/10 border-brand-200 dark:border-brand-900">
+            <h3 class="text-xl font-bold text-gray-900 dark:text-white mb-3">{{ tr('Executive Summary') }}</h3>
+            <p id="preview-summary" class="text-gray-700 dark:text-gray-300 leading-relaxed text-sm md:text-base"></p>
+        </div>
+        
+        <div class="premium-card overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/50">
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ tr('Key Statistics') }}</h3>
+            </div>
+            <div class="p-6 grid grid-cols-2 md:grid-cols-3 gap-6" id="preview-stats">
+                <!-- Populated by JS -->
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        
+        <!-- CSV Dump -->
+        <div class="premium-card p-6 flex flex-col justify-between border-brand-200 dark:border-brand-900 border-2 bg-brand-50/50 dark:bg-brand-900/10 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 group">
+            <div>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center group-hover:text-brand-600 transition-colors">
+                    <svg class="w-5 h-5 mr-2 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Raw CSV Data Dump
+                </h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Download the entire active intelligence dataset as a comma-separated values file for deeper custom analysis.</p>
+            </div>
+            <a id="btn-export-csv" href="/api/export_csv?type=Weekly&zone=All" class="w-full bg-brand-600 hover:bg-brand-700 text-white px-5 py-3 rounded-lg font-bold transition-all shadow-sm group-hover:shadow-md flex items-center justify-center gap-2">
+                Download Database CSV
+            </a>
+        </div>
+
+        <!-- Excel Report Placeholder -->
+        <div class="premium-card p-6 flex flex-col justify-between border-green-200 dark:border-green-900/50 border-2 bg-green-50/30 dark:bg-green-900/10 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 group">
+            <div>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center group-hover:text-green-600 transition-colors">
+                    <svg class="w-5 h-5 mr-2 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Excel Summary Report
+                </h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">Aggregated metrics, totals, and zone breakdowns in a pre-formatted Excel workbook.</p>
+            </div>
+            <a id="btn-export-excel" href="/api/export_excel?type=Weekly&zone=All" class="w-full bg-green-600 hover:bg-green-700 text-white px-5 py-3 rounded-lg font-bold transition-all shadow-sm group-hover:shadow-md flex items-center justify-center gap-2">
+                Download Excel Report
+            </a>
+        </div>
+
+        <!-- PDF Report Placeholder -->
+        <div class="premium-card p-6 flex flex-col justify-between border-red-200 dark:border-red-900/50 border-2 bg-red-50/30 dark:bg-red-900/10 hover:-translate-y-1 hover:shadow-lg transition-all duration-300 group">
+            <div>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center group-hover:text-red-600 transition-colors">
+                    <svg class="w-5 h-5 mr-2 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                    PDF Executive Brief
+                </h3>
+                <p class="text-sm text-gray-500 dark:text-gray-400 mb-6">A formatted, paginated executive brief containing all major charts and high-level summaries.</p>
+            </div>
+            <a id="btn-export-pdf" href="/api/export_pdf?type=Weekly&zone=All" class="w-full bg-red-600 hover:bg-red-700 text-white px-5 py-3 rounded-lg font-bold transition-all shadow-sm group-hover:shadow-md flex items-center justify-center gap-2">
+                Download PDF Brief
+            </a>
+        </div>
+    </div>
+
+    <!-- Generated Reports History -->
+    <div class="premium-card overflow-hidden">
+        <div class="px-6 py-5 border-b border-gray-200 dark:border-gray-800">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ tr('Generated Report History') }}</h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">Logs of recently exported datasets and intelligence briefs.</p>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                <thead class="bg-gray-50 dark:bg-gray-800/50">
+                    <tr>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Date Generated') }}</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Type') }}</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Scope') }}</th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Summary') }}</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white dark:bg-darkcard divide-y divide-gray-200 dark:divide-gray-800">
+                    {% for report in reports %}
+                    <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white font-medium">{{ report.created_at }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
+                            <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400">{{ report.report_type }}</span>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{{ report.scope }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 max-w-md truncate">{{ report.summary }}</td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="4" class="px-6 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
+                            No report logs found in the database.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateExportLinks() {
+    const type = document.getElementById('report-type').value;
+    const zone = document.getElementById('report-zone').value;
+    const params = `?type=${encodeURIComponent(type)}&zone=${encodeURIComponent(zone)}`;
+    
+    document.getElementById('btn-export-csv').href = '/api/export_csv' + params;
+    document.getElementById('btn-export-excel').href = '/api/export_excel' + params;
+    document.getElementById('btn-export-pdf').href = '/api/export_pdf' + params;
+}
+
+// Call on load
+document.addEventListener('DOMContentLoaded', updateExportLinks);
+
+function toggleZoneSelect() {
+    const type = document.getElementById('report-type').value;
+    const zoneContainer = document.getElementById('zone-select-container');
+    if (type === 'Zone-specific') {
+        zoneContainer.classList.remove('hidden');
+    } else {
+        zoneContainer.classList.add('hidden');
+    }
+}
+
+function generatePreview() {
+    const btn = document.getElementById('btn-preview');
+    btn.disabled = true;
+    btn.innerHTML = `<svg class="animate-spin h-5 w-5 mr-2 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Loading...`;
+
+    const rtype = document.getElementById('report-type').value;
+    const zone = document.getElementById('report-zone').value;
+    
+    fetch(`/api/generate_report_preview?type=${encodeURIComponent(rtype)}&zone=${encodeURIComponent(zone)}`)
+        .then(res => res.json())
+        .then(data => {
+            btn.disabled = false;
+            btn.innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg> Preview`;
+            
+            if (data.error) {
+                alert(data.error);
+                return;
+            }
+            
+            document.getElementById('preview-container').classList.remove('hidden');
+            document.getElementById('preview-summary').textContent = data.summary;
+            
+            const stats = data.stats;
+            const statsHtml = `
+                <div><p class="text-sm text-gray-500 mb-1">{{ tr('Total Incidents') }}</p><p class="text-2xl font-bold text-gray-900 dark:text-white">${stats.total.toLocaleString()}</p></div>
+                <div><p class="text-sm text-gray-500 mb-1">{{ tr('Most Common Crime') }}</p><p class="text-lg font-bold text-gray-900 dark:text-white truncate">${stats.top_crime}</p></div>
+                <div><p class="text-sm text-gray-500 mb-1">Highest-Volume Area</p><p class="text-lg font-bold text-gray-900 dark:text-white truncate">${stats.top_area}</p></div>
+                <div><p class="text-sm text-gray-500 mb-1">{{ tr('Peak Time Block') }}</p><p class="text-xl font-bold text-gray-900 dark:text-white">${String(stats.peak_hour).padStart(2, '0')}:00 - ${String((stats.peak_hour+1)%24).padStart(2, '0')}:00</p></div>
+                <div><p class="text-sm text-gray-500 mb-1">{{ tr('Violent Incidents') }}</p><p class="text-2xl font-bold text-gray-900 dark:text-white">${stats.violent.toLocaleString()}</p></div>
+                <div><p class="text-sm text-gray-500 mb-1">{{ tr('Violent Share') }}</p><p class="text-2xl font-bold text-gray-900 dark:text-white">${stats.violent_pct}%</p></div>
+            `;
+            document.getElementById('preview-stats').innerHTML = statsHtml;
+        })
+        .catch(err => {
+            console.error(err);
+            btn.disabled = false;
+            btn.innerHTML = 'Preview';
+            alert('Failed to generate preview.');
+        });
+}
+</script>
+{% endblock %}

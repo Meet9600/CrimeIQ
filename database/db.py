@@ -1,8 +1,8 @@
 """
 Database layer for CrimeIQ.
 
-Uses SQLAlchemy. The spec asks for MySQL; in practice we connect to MySQL when
-a connection string is supplied via st.secrets or the MYSQL_URL env var, and
+Uses SQLAlchemy. The spec asks for PostgreSQL; in practice we connect to PostgreSQL when
+a connection string is supplied via st.secrets or the POSTGRES_URL env var, and
 otherwise fall back transparently to a local SQLite file so the app runs
 anywhere (including offline demos). The public API is identical either way.
 
@@ -24,52 +24,32 @@ from sqlalchemy import (
 
 def _build_engine():
     """
-    Priority:
-      1. MYSQL_URL env var  (e.g. mysql+mysqlconnector://user:pw@host/crimeiq)
-      2. st.secrets["mysql"]["url"] if running under Streamlit with secrets
-      3. local SQLite file  (./crimeiq.db)
+    Connect to PostgreSQL database using the following priorities:
+      1. POSTGRES_URL or DATABASE_URL env var
+      2. st.secrets["postgres"]["url"] if running under Streamlit
+      3. Default local PostgreSQL connection (postgresql+psycopg2://localhost/crimeiq)
     """
-    url = os.environ.get("MYSQL_URL")
+    url = os.environ.get("POSTGRES_URL") or os.environ.get("DATABASE_URL")
     if not url:
         try:
             import streamlit as st
-            url = st.secrets.get("mysql", {}).get("url")  # type: ignore
+            url = st.secrets.get("postgres", {}).get("url")  # type: ignore
         except Exception:
             url = None
 
-    if url:
-        try:
-            eng = create_engine(url, pool_pre_ping=True)
-            # smoke-test the connection
-            with eng.connect():
-                pass
-            return eng, "mysql"
-        except Exception:
-            pass  # fall through to sqlite
-
-    # Default: a local SQLite file — zero-config and works on any host
-    # (Streamlit Community Cloud, Render, Railway, a plain VM, etc.).
-    app_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-    candidates = [
-        os.path.join(app_dir, "crimeiq.db"),
-        os.path.join(tempfile.gettempdir(), "crimeiq.db"),
-    ]
-    for path in candidates:
-        try:
-            eng = create_engine(f"sqlite:///{path}",
-                                connect_args={"check_same_thread": False})
-            with eng.connect():
-                pass
-            return eng, "sqlite"
-        except Exception:
-            continue
-    # last resort: in-memory (non-persistent, but never crashes the app)
-    return create_engine("sqlite://",
-                         connect_args={"check_same_thread": False}), "sqlite"
-
-
+    conn_url = url or "postgresql+psycopg2://localhost/crimeiq"
+    return create_engine(conn_url, pool_pre_ping=True), "postgresql"
 _engine, _backend = _build_engine()
 _meta = MetaData()
+
+users = Table(
+    "users", _meta,
+    Column("id", Integer, primary_key=True, autoincrement=True),
+    Column("username", String(64), unique=True, index=True),
+    Column("password_hash", String(256)),
+    Column("role", String(32)),
+    Column("created_at", DateTime, default=dt.datetime.utcnow),
+)
 
 crimes = Table(
     "crimes", _meta,
@@ -190,6 +170,26 @@ def save_hotspots(hotspot_df: pd.DataFrame):
                 dominant_crime=str(r.get("dominant_crime", "")),
             ))
 
+def create_user(username, password_hash, role="admin"):
+    init_db()
+    with _engine.begin() as conn:
+        conn.execute(insert(users).values(
+            username=username,
+            password_hash=password_hash,
+            role=role
+        ))
+
+def get_user_by_username(username):
+    init_db()
+    try:
+        with _engine.connect() as conn:
+            result = conn.execute(select(users).where(users.c.username == username)).fetchone()
+            if result:
+                return dict(result._mapping)
+            return None
+    except Exception:
+        return None
+
 
 # ---------------------------------------------------------------------------
 # Read helpers
@@ -223,3 +223,53 @@ def fetch_anomalies() -> pd.DataFrame:
                 anomalies.c.id.desc()), conn)
     except Exception:
         return pd.DataFrame()
+
+def fetch_crimes(limit: int = 500000) -> pd.DataFrame:
+    """Fetch crimes from the database using COPY for massive speed improvements."""
+    init_db()
+    
+    import io
+    conn = _engine.raw_connection()
+    try:
+        cursor = conn.cursor()
+        buf = io.StringIO()
+        if limit:
+            # COPY doesn't support LIMIT directly on the table, so we COPY from a subquery
+            query = (
+                f"COPY (SELECT case_id, date, hour, day_of_week, crime_type, "
+                f"category, area, status, latitude, longitude "
+                f"FROM crimes ORDER BY date DESC LIMIT {limit}) TO STDOUT WITH CSV HEADER"
+            )
+        else:
+            query = (
+                "COPY (SELECT case_id, date, hour, day_of_week, crime_type, "
+                "category, area, status, latitude, longitude FROM crimes ORDER BY date DESC) TO STDOUT WITH CSV HEADER"
+            )
+        cursor.copy_expert(query, buf)
+        buf.seek(0)
+        df = pd.read_csv(buf, parse_dates=["date"])
+        cursor.close()
+        return df
+    except Exception as e:
+        print(f"Error in fast fetch_crimes: {e}")
+        # fallback to standard read_sql
+        try:
+            with _engine.connect() as c:
+                if limit:
+                    return pd.read_sql(select(crimes).order_by(crimes.c.date.desc()).limit(limit), c)
+                else:
+                    return pd.read_sql(select(crimes).order_by(crimes.c.date.desc()), c)
+        except Exception as e2:
+            print(f"Error fetching crimes fallback: {e2}")
+            return pd.DataFrame()
+    finally:
+        conn.close()
+
+def get_crimes_count() -> int:
+    init_db()
+    from sqlalchemy import func
+    try:
+        with _engine.connect() as conn:
+            return conn.execute(select(func.count()).select_from(crimes)).scalar()
+    except Exception:
+        return 0

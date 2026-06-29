@@ -6,6 +6,7 @@ small reusable HTML components, and footer.
 import streamlit as st
 import pandas as pd
 import numpy as np
+from utils.translation import tr, tr_data
 
 # Theme palettes -------------------------------------------------------------
 DARK = {
@@ -20,6 +21,7 @@ DARK = {
     "orange": "#f59e0b",
     "green": "#22c55e",
     "grid": "#2d3348",
+    "shadow": "0 8px 24px rgba(0,0,0,0.3)",
 }
 LIGHT = {
     "bg": "#f4f6fb",
@@ -33,24 +35,45 @@ LIGHT = {
     "orange": "#d97706",
     "green": "#16a34a",
     "grid": "#e2e8f0",
+    "shadow": "0 6px 18px rgba(26,31,46,0.06)",
 }
 
 
 def get_theme():
-    mode = st.session_state.get("theme_mode", "Dark")
+    mode = st.session_state.get("theme_mode", "Light")
     return DARK if mode == "Dark" else LIGHT
 
 
 def plotly_template():
     """Return a dict layout matching the active theme for Plotly figures."""
     t = get_theme()
+    color = t["text"]
+    grid = t["grid"]
     return dict(
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color=t["text"], family="Inter, system-ui, sans-serif", size=13),
-        xaxis=dict(gridcolor=t["grid"], zerolinecolor=t["grid"]),
-        yaxis=dict(gridcolor=t["grid"], zerolinecolor=t["grid"]),
-        legend=dict(bgcolor="rgba(0,0,0,0)"),
+        font=dict(color=color, family="Inter, system-ui, sans-serif", size=13),
+        xaxis=dict(
+            gridcolor=grid, 
+            zerolinecolor=grid,
+            title=dict(font=dict(color=color)),
+            tickfont=dict(color=color)
+        ),
+        yaxis=dict(
+            gridcolor=grid, 
+            zerolinecolor=grid,
+            title=dict(font=dict(color=color)),
+            tickfont=dict(color=color)
+        ),
+        legend=dict(
+            bgcolor="rgba(0,0,0,0)",
+            font=dict(color=color)
+        ),
+        hoverlabel=dict(
+            bgcolor=t["card"],
+            font=dict(color=color, family="Inter, system-ui, sans-serif", size=12),
+            bordercolor=t["border"]
+        ),
         margin=dict(l=10, r=10, t=40, b=10),
     )
 
@@ -61,6 +84,13 @@ def inject_css():
     css = f"""
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap');
+
+    :root, .stApp, [data-testid="stAppViewContainer"] {{
+        --primary-color: {t['accent']} !important;
+        --background-color: {t['bg']} !important;
+        --secondary-background-color: {t['card2']} !important;
+        --text-color: {t['text']} !important;
+    }}
 
     .stApp {{
         background:
@@ -76,9 +106,10 @@ def inject_css():
     footer {{visibility: hidden;}}
     header[data-testid="stHeader"] {{background: transparent;}}
 
-    section[data-testid="stSidebar"] {{
-        background: linear-gradient(180deg, {t['card']} 0%, {t['bg']} 100%);
-        border-right: 1px solid {t['border']};
+    section[data-testid="stSidebar"], section[data-testid="stSidebar"] > div {{
+        background: linear-gradient(180deg, {t['card']} 0%, {t['bg']} 100%) !important;
+        background-color: {t['bg']} !important;
+        border-right: 1px solid {t['border']} !important;
     }}
 
     h1, h2, h3, h4 {{ color: {t['text']}; letter-spacing: -0.02em; }}
@@ -94,7 +125,7 @@ def inject_css():
         padding: 18px 20px;
         position: relative;
         overflow: hidden;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+        box-shadow: {t['shadow']};
     }}
     .glass-card::before {{
         content:""; position:absolute; top:0; left:0; right:0; height:3px;
@@ -157,14 +188,291 @@ def inject_css():
     }}
     .ciq-footer b {{ color:{t['accent']}; }}
 
-    /* buttons */
-    .stButton button, .stDownloadButton button {{
-        border-radius: 10px; border:1px solid {t['border']};
-        background: {t['card2']}; color:{t['text']}; font-weight:600;
-        transition: all .15s ease;
+    /* ---- Buttons ---- */
+    .stButton button, 
+    .stDownloadButton button,
+    div[data-testid="stFormSubmitButton"] button,
+    button[data-testid="stBaseButton-secondary"] {{
+        border-radius: 10px !important;
+        border: 1px solid {t['border']} !important;
+        background: {t['card2']} !important;
+        color: {t['text']} !important;
+        padding: 8px 16px !important;
+        font-weight: 600 !important;
+        transition: all 0.15s ease !important;
+        height: auto !important;
+        min-height: 38px !important;
+        box-shadow: none !important;
+        outline: none !important;
     }}
-    .stButton button:hover, .stDownloadButton button:hover {{
-        border-color:{t['accent']}; color:{t['accent']};
+    .stButton button:hover, 
+    .stDownloadButton button:hover,
+    div[data-testid="stFormSubmitButton"] button:hover,
+    button[data-testid="stBaseButton-secondary"]:hover {{
+        border-color: {t['accent']} !important;
+        color: {t['accent']} !important;
+        background: {t['accent']}12 !important;
+    }}
+    .stButton button:active, 
+    .stDownloadButton button:active,
+    div[data-testid="stFormSubmitButton"] button:active,
+    button[data-testid="stBaseButton-secondary"]:active {{
+        background: {t['accent']}22 !important;
+        color: {t['accent']} !important;
+    }}
+
+    /* Primary Action Buttons (if any) */
+    button[data-testid="stBaseButton-primary"] {{
+        border-radius: 10px !important;
+        border: 1px solid {t['accent']} !important;
+        background: {t['accent']} !important;
+        color: #ffffff !important;
+        padding: 8px 16px !important;
+        font-weight: 600 !important;
+        transition: all 0.15s ease !important;
+        height: auto !important;
+        min-height: 38px !important;
+        box-shadow: none !important;
+        outline: none !important;
+    }}
+    button[data-testid="stBaseButton-primary"]:hover {{
+        background: {t['accent']}ee !important;
+        border-color: {t['accent']}ee !important;
+        color: #ffffff !important;
+    }}
+
+    /* ---- Selectbox & Multiselect Styling ---- */
+    div[data-baseweb="select"] {{
+        background-color: {t['card2']} !important;
+        border: 1px solid {t['border']} !important;
+        border-radius: 10px !important;
+        transition: border-color 0.15s ease !important;
+    }}
+    div[data-baseweb="select"]:focus-within {{
+        border-color: {t['accent']} !important;
+    }}
+    /* remove inner borders and backgrounds from BaseWeb nested containers */
+    div[data-baseweb="select"] > div {{
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+    }}
+    div[role="combobox"] {{
+        background-color: {t['card2']} !important;
+        border: 1px solid {t['border']} !important;
+        border-radius: 10px !important;
+    }}
+    /* style text inside selectboxes */
+    div[data-baseweb="select"] span, 
+    div[data-baseweb="select"] div, 
+    div[role="combobox"] span, 
+    div[role="combobox"] div {{
+        color: {t['text']} !important;
+    }}
+    /* select box placeholders and inputs */
+    div[data-baseweb="select"] div[class*="placeholder"],
+    div[data-baseweb="select"] [data-placeholder] {{
+        color: {t['muted']} !important;
+    }}
+    div[data-baseweb="select"] input {{
+        color: {t['text']} !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0 !important;
+    }}
+
+    /* ---- Input fields & Textareas (Text, Number, Date, etc.) ---- */
+    div[data-baseweb="input"] {{
+        background-color: {t['card2']} !important;
+        border: 1px solid {t['border']} !important;
+        border-radius: 10px !important;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+    }}
+    div[data-baseweb="input"]:focus-within {{
+        border-color: {t['accent']} !important;
+    }}
+    div[data-baseweb="input"] input, 
+    div[data-baseweb="input"] textarea,
+    input,
+    textarea {{
+        background-color: transparent !important;
+        border: none !important;
+        color: {t['text']} !important;
+        box-shadow: none !important;
+    }}
+
+    /* ---- Dropdown menus (Selectbox & Multiselect Options) ---- */
+    div[data-baseweb="popover"] ul,
+    div[role="listbox"] {{
+        background-color: {t['card']} !important;
+        border: 1px solid {t['border']} !important;
+        border-radius: 10px !important;
+    }}
+    div[data-baseweb="popover"] li,
+    div[role="listbox"] [role="option"] {{
+        color: {t['text']} !important;
+        background-color: transparent !important;
+        transition: background-color 0.15s ease, color 0.15s ease !important;
+    }}
+    div[data-baseweb="popover"] li:hover,
+    div[role="listbox"] [role="option"]:hover,
+    div[role="listbox"] [aria-selected="true"] {{
+        background-color: {t['accent']}22 !important;
+        color: {t['accent']} !important;
+    }}
+
+    /* ---- Date Picker Calendar Widget ---- */
+    div[data-baseweb="calendar"] {{
+        background-color: {t['card']} !important;
+        border: 1px solid {t['border']} !important;
+        border-radius: 12px !important;
+        padding: 8px !important;
+    }}
+    div[data-baseweb="calendar"] * {{
+        color: {t['text']} !important;
+    }}
+    div[data-baseweb="calendar"] button {{
+        background-color: transparent !important;
+        border: none !important;
+        color: {t['text']} !important;
+        border-radius: 50% !important;
+        width: 34px !important;
+        height: 34px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        transition: background-color 0.15s ease, color 0.15s ease !important;
+    }}
+    div[data-baseweb="calendar"] button:hover {{
+        background-color: {t['accent']}22 !important;
+        color: {t['accent']} !important;
+    }}
+    div[data-baseweb="calendar"] [aria-selected="true"] {{
+        background-color: {t['accent']} !important;
+        color: #ffffff !important;
+        border-radius: 50% !important;
+    }}
+    div[data-baseweb="calendar"] [aria-selected="true"] * {{
+        color: #ffffff !important;
+    }}
+    div[data-baseweb="calendar"] button:disabled,
+    div[data-baseweb="calendar"] button:disabled * {{
+        color: {t['muted']} !important;
+        opacity: 0.35 !important;
+        cursor: not-allowed !important;
+        background-color: transparent !important;
+    }}
+
+    /* ---- Tags/Pills ---- */
+    span[data-baseweb="tag"] {{
+        background-color: {t['accent']}22 !important;
+        color: {t['accent']} !important;
+        border: 1px solid {t['accent']}44 !important;
+    }}
+    span[data-baseweb="tag"] span {{
+        color: {t['accent']} !important;
+    }}
+    div[data-baseweb="select"] svg {{
+        fill: {t['text']} !important;
+        color: {t['text']} !important;
+    }}
+    span[data-baseweb="tag"] svg {{
+        fill: {t['accent']} !important;
+    }}
+
+    /* ---- Text visibility & Captions ---- */
+    label[data-testid="stWidgetLabel"] p {{
+        color: {t['text']} !important;
+        font-weight: 500;
+    }}
+    div[data-testid="stCaptionContainer"],
+    div[data-testid="stCaptionContainer"] p,
+    div[data-testid="stCaptionContainer"] * {{
+        color: {t['muted']} !important;
+    }}
+    div[data-testid="stMarkdownContainer"] {{
+        color: {t['text']} !important;
+    }}
+    div[role="radiogroup"] label p {{
+        color: {t['text']} !important;
+    }}
+    /* ---- Expander Styling ---- */
+    div[data-testid="stExpander"] {{
+        background-color: {t['card']} !important;
+        border: 1px solid {t['border']} !important;
+        border-radius: 12px !important;
+        overflow: hidden !important;
+    }}
+    div[data-testid="stExpander"] summary,
+    div[data-testid="stExpander"] [role="button"] {{
+        background-color: {t['card2']} !important;
+        color: {t['text']} !important;
+        border: none !important;
+    }}
+    div[data-testid="stExpander"] summary:hover,
+    div[data-testid="stExpander"] [role="button"]:hover {{
+        background-color: {t['accent']}12 !important;
+    }}
+    div[data-testid="stExpander"] summary *,
+    div[data-testid="stExpander"] [role="button"] * {{
+        color: {t['text']} !important;
+    }}
+    div[data-testid="stExpander"] > div {{
+        background-color: {t['card']} !important;
+    }}
+    div[data-testid="stExpander"] p, 
+    div[data-testid="stExpander"] span {{
+        color: {t['text']} !important;
+    }}
+    div[data-testid="stNotification"] p,
+    div[data-testid="stNotification"] * {{
+        color: {t['text']} !important;
+    }}
+    iframe[title="streamlit_option_menu.option_menu"] {{
+        background-color: transparent !important;
+        border: none !important;
+    }}
+    /* ---- Slider Widget ---- */
+    div[data-testid="stSlider"] * {{
+        color: {t['text']} !important;
+    }}
+    /* ---- File Uploader Widget ---- */
+    div[data-testid="stFileUploader"],
+    div[data-testid="stFileUploader"] > section,
+    div[data-testid="stFileUploaderDropzone"],
+    div[data-testid="stFileUploaderDropzone"] > section {{
+        background-color: {t['card']} !important;
+        border: 1px dashed {t['border']} !important;
+        border-radius: 12px !important;
+    }}
+    div[data-testid="stFileUploader"] *,
+    div[data-testid="stFileUploaderDropzone"] * {{
+        color: {t['text']} !important;
+    }}
+    div[data-testid="stFileUploader"] button,
+    div[data-testid="stFileUploaderDropzone"] button {{
+        background-color: {t['card2']} !important;
+        border: 1px solid {t['border']} !important;
+        color: {t['text']} !important;
+        border-radius: 10px !important;
+    }}
+    div[data-testid="stFileUploader"] button:hover,
+    div[data-testid="stFileUploaderDropzone"] button:hover {{
+        border-color: {t['accent']} !important;
+        color: {t['accent']} !important;
+        background-color: {t['accent']}12 !important;
+    }}
+    /* ---- Inline Code Block Styling ---- */
+    div[data-testid="stMarkdownContainer"] code,
+    code {{
+        background-color: {t['card2']} !important;
+        color: {t['accent']} !important;
+        padding: 2px 6px !important;
+        border-radius: 4px !important;
+        font-family: 'JetBrains Mono', monospace !important;
+        font-size: 0.9em !important;
+        border: 1px solid {t['border']} !important;
     }}
     </style>
     """
@@ -177,7 +485,7 @@ def inject_css():
 
 def section_header(title: str):
     st.markdown(
-        f'<div class="section-head"><div class="bar"></div><h3>{title}</h3></div>',
+        f'<div class="section-head"><div class="bar"></div><h3>{tr(title)}</h3></div>',
         unsafe_allow_html=True,
     )
     st.markdown("<div></div>", unsafe_allow_html=True)
@@ -189,13 +497,18 @@ def glass_card(label: str, value: str, delta: str = "", risk: str = "",
                 "low": "risk-low"}.get(risk, "")
     delta_html = ""
     if delta:
+        lang = st.session_state.get("language", "English")
+        disp_delta = delta
+        if lang == "ગુજરાતી":
+            disp_delta = disp_delta.replace("vs last month", "ગયા મહિનાની સરખામણીએ")
+            disp_delta = disp_delta.replace("of incidents", "ઘટનાઓ")
         dcls = "up" if delta_dir == "up" else ("down" if delta_dir == "down" else "")
         arrow = "▲" if delta_dir == "up" else ("▼" if delta_dir == "down" else "")
-        delta_html = f'<div class="delta {dcls}">{arrow} {delta}</div>'
+        delta_html = f'<div class="delta {dcls}">{arrow} {disp_delta}</div>'
     return (
         f'<div class="glass-card {risk_cls}">'
-        f'<div class="label">{label}</div>'
-        f'<div class="value">{value}</div>{delta_html}</div>'
+        f'<div class="label">{tr(label)}</div>'
+        f'<div class="value">{tr_data(value)}</div>{delta_html}</div>'
     )
 
 
@@ -205,7 +518,7 @@ def glass_row(cards: list):
 
 
 def badge(level: str) -> str:
-    return f'<span class="badge {level.lower()}">{level}</span>'
+    return f'<span class="badge {level.lower()}">{tr_data(level)}</span>'
 
 
 def alert_banner(text: str, kind: str = "danger"):
@@ -214,22 +527,27 @@ def alert_banner(text: str, kind: str = "danger"):
     st.markdown(
         f'<div class="alert-banner {kind}">'
         f'<span class="icon" style="color:{dot};font-size:1.3rem;line-height:1;">'
-        f'&#9679;</span><span>{text}</span></div>',
+        f'&#9679;</span><span>{tr(text)}</span></div>',
         unsafe_allow_html=True,
     )
 
 
 def footer():
+    lang = st.session_state.get("language", "English")
+    text = (
+        'CrimeIQ &nbsp;|&nbsp; ગુનાકીય પદ્ધતિ વિશ્લેષણ અને ઇન્ટેલિજન્સ &nbsp;|&nbsp; <b>મશીન લર્નિંગ</b> દ્વારા સંચાલિત'
+        if lang == "ગુજરાતી" else
+        'CrimeIQ &nbsp;|&nbsp; Crime Pattern Analysis &amp; Intelligence &nbsp;|&nbsp; Powered by <b>Machine Learning</b>'
+    )
     st.markdown(
-        '<div class="ciq-footer">CrimeIQ &nbsp;|&nbsp; Crime Pattern Analysis '
-        '&amp; Intelligence &nbsp;|&nbsp; Powered by <b>Machine Learning</b></div>',
+        f'<div class="ciq-footer">{text}</div>',
         unsafe_allow_html=True,
     )
 
 
 def how_to_use(text: str):
-    with st.expander("How to use this page"):
-        st.markdown(text)
+    with st.expander(tr("How to use this page")):
+        st.markdown(tr(text))
 
 
 # ---------------------------------------------------------------------------

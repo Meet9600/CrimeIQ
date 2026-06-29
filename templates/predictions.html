@@ -1,0 +1,429 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">Predictive AI</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">Machine learning forecasts for future incidents.</p>
+        </div>
+    </div>
+
+    <!-- Continuous Retraining Autopilot Status -->
+    <div id="training-status-panel" class="premium-card p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center space-x-3">
+            <div id="status-icon-container" class="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">
+                <svg id="status-icon-idle" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <svg id="status-icon-training" class="h-6 w-6 animate-spin hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 7.89M9 11l3 3L22 4" />
+                </svg>
+            </div>
+            <div>
+                <h4 class="font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                    <span>Continuous Training Autopilot</span>
+                    <span id="status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">Idle</span>
+                </h4>
+                <p id="status-details" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                    Last trained: <strong id="last-trained-count">{{ training_state.last_trained_count|default(0) }}</strong> rows ({{ training_state.last_trained_time|default("Never") }}).
+                </p>
+            </div>
+        </div>
+        <div>
+            <button id="trigger-retrain-btn" class="w-full md:w-auto bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-900 dark:text-white px-4 py-2 rounded-lg text-sm font-semibold transition-colors flex items-center justify-center border border-gray-300 dark:border-gray-700">
+                <span>Force Model Retraining</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Model Performance -->
+    {% if metrics %}
+    <div class="mb-8">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Model Performance (Champion: {{ champion }})</h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4">
+            {% for model_name, m in metrics.items() %}
+                {% set is_champ = (model_name == champion) %}
+                
+                {% for label, key in [('Accuracy', 'accuracy'), ('Precision', 'precision'), ('Recall', 'recall'), ('F1', 'f1')] %}
+                <div class="glass-panel p-4 rounded-xl flex flex-col justify-center items-center text-center shadow-sm relative overflow-hidden border {% if is_champ %}border-green-500/30{% else %}border-gray-200 dark:border-gray-700{% endif %}">
+                    {% if is_champ %}
+                    <div class="absolute top-0 w-full h-1 bg-green-500"></div>
+                    {% else %}
+                    <div class="absolute top-0 w-full h-1 bg-gray-300 dark:bg-gray-600"></div>
+                    {% endif %}
+                    <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">{{ model_name }} · {{ label }}</span>
+                    <span class="text-xl font-extrabold text-gray-900 dark:text-white">{{ "%.1f"|format(m[key] * 100) }}%</span>
+                </div>
+                {% endfor %}
+                
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Prediction Form -->
+    <div class="premium-card p-6">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Risk Prediction Engine</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Area / Zone') }}</label>
+                <select id="pred-area" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                    {% for a in areas %}
+                    <option value="{{ a }}">{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Day of week') }}</label>
+                <select id="pred-day" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                    <option value="Monday">Monday</option>
+                    <option value="Tuesday">Tuesday</option>
+                    <option value="Wednesday">Wednesday</option>
+                    <option value="Thursday">Thursday</option>
+                    <option value="Friday">Friday</option>
+                    <option value="Saturday">Saturday</option>
+                    <option value="Sunday">Sunday</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Time slot') }}</label>
+                <select id="pred-slot" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                    <option value="Night">Night (00-06)</option>
+                    <option value="Morning">Morning (06-12)</option>
+                    <option value="Afternoon">Afternoon (12-18)</option>
+                    <option value="Evening">Evening (18-24)</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Month') }}</label>
+                <select id="pred-month" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                    <option value="1">January</option><option value="2">February</option>
+                    <option value="3">March</option><option value="4">April</option>
+                    <option value="5">May</option><option value="6">June</option>
+                    <option value="7">July</option><option value="8">August</option>
+                    <option value="9">September</option><option value="10">October</option>
+                    <option value="11">November</option><option value="12">December</option>
+                </select>
+            </div>
+            
+        </div>
+        
+        <div class="mt-4">
+            <button id="run-prediction" class="w-full bg-brand-600 hover:bg-brand-700 text-white px-5 py-3 rounded-lg font-bold transition-colors shadow-sm flex items-center justify-center">
+                <span id="btn-text">Run Prediction Engine</span>
+                <div id="btn-spinner" class="hidden ml-2 animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+            </button>
+        </div>
+
+        <!-- Bias & Limitations Note -->
+        <div class="mt-4 p-4 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
+            <div class="flex items-start">
+                <svg class="h-5 w-5 text-amber-600 dark:text-amber-500 mt-0.5 mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <div>
+                    <h4 class="text-sm font-bold text-amber-800 dark:text-amber-400">Important Note on Predictive Biases</h4>
+                    <p class="text-xs text-amber-700 dark:text-amber-500 mt-1">
+                        This model forecasts the broader <strong>crime category</strong> ("Violent", "Theft", "Other") based strictly on historical spatial-temporal patterns (area, time, and day). It is designed for strategic patrol allocation, not for individual profiling. Predictions reflect past historical data distributions which may inherently carry historical policing biases.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Predictive Map Section -->
+    <div id="map-section" class="hidden premium-card p-6 mb-6">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Area Risk Forecast Map</h3>
+        <div id="predictive-map" class="h-96 w-full rounded-xl border border-gray-200 dark:border-gray-700 z-0" style="z-index: 1;"></div>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results-section" class="hidden grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Risk Gauge -->
+        <div class="premium-card p-6 flex flex-col items-center justify-center">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white w-full text-left mb-2">Overall Risk Score</h3>
+            <div id="chart-gauge" class="h-64 w-full"></div>
+            <div class="flex items-center space-x-4 mt-2">
+                <div id="risk-badge" class="px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider text-white"></div>
+                <div class="text-sm text-gray-500 font-medium">
+                    Confidence: <span id="confidence-val" class="font-bold text-gray-900 dark:text-white"></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top 3 Probable Crimes -->
+        <div class="premium-card p-6">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Top 3 Likely Crime Types') }}</h3>
+            <div id="chart-top3" class="h-64 w-full relative"></div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+<script>    document.addEventListener('DOMContentLoaded', function() {
+        
+        const runBtn = document.getElementById('run-prediction');
+        const btnText = document.getElementById('btn-text');
+        const btnSpinner = document.getElementById('btn-spinner');
+        const resultsSection = document.getElementById('results-section');
+        
+        const statusIconIdle = document.getElementById('status-icon-idle');
+        const statusIconTraining = document.getElementById('status-icon-training');
+        const statusBadge = document.getElementById('status-badge');
+        const statusDetails = document.getElementById('status-details');
+        const retrainBtn = document.getElementById('trigger-retrain-btn');
+        
+        let isTrainingMode = {% if is_training %}true{% else %}false{% endif %};
+        let pollInterval = null;
+        
+        function setTrainingUI(active) {
+            if (active) {
+                statusIconIdle.classList.add('hidden');
+                statusIconTraining.classList.remove('hidden');
+                statusBadge.textContent = "Retraining";
+                statusBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400";
+                statusDetails.innerHTML = "Model is currently training in the background on the latest 5M dataset. Predictions are temporarily offline.";
+                retrainBtn.disabled = true;
+                retrainBtn.querySelector('span').textContent = "Retraining in progress...";
+                runBtn.disabled = true;
+                btnText.textContent = "Offline (Training Model...)";
+            } else {
+                statusIconIdle.classList.remove('hidden');
+                statusIconTraining.classList.add('hidden');
+                statusBadge.textContent = "Idle";
+                statusBadge.className = "px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400";
+                retrainBtn.disabled = false;
+                retrainBtn.querySelector('span').textContent = "Force Model Retraining";
+                runBtn.disabled = false;
+                btnText.textContent = "Run Prediction Engine";
+            }
+        }
+        
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+            pollInterval = setInterval(function() {
+                fetch('/api/training_status')
+                .then(res => res.json())
+                .then(state => {
+                    if (state.status === 'idle') {
+                        clearInterval(pollInterval);
+                        pollInterval = null;
+                        window.location.reload();
+                    } else {
+                        setTrainingUI(true);
+                    }
+                })
+                .catch(err => console.error(err));
+            }, 3000);
+        }
+        
+        if (isTrainingMode) {
+            setTrainingUI(true);
+            startPolling();
+        }
+        
+        retrainBtn.addEventListener('click', function() {
+            setTrainingUI(true);
+            fetch('/api/trigger_retrain', { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    startPolling();
+                } else {
+                    alert(data.message || "Failed to trigger retraining.");
+                    setTrainingUI(false);
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                setTrainingUI(false);
+            });
+        });
+        
+        runBtn.addEventListener('click', function() {
+            // UI Loading state
+            btnText.textContent = "Scoring / Predicting...";
+            btnSpinner.classList.remove('hidden');
+            runBtn.disabled = true;
+            
+            const payload = {
+                area: document.getElementById('pred-area').value,
+                day: document.getElementById('pred-day').value,
+                slot: document.getElementById('pred-slot').value,
+                month: document.getElementById('pred-month').value
+            };
+            
+            fetch('/api/predictions_data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                btnText.textContent = "Run Prediction Engine";
+                btnSpinner.classList.add('hidden');
+                runBtn.disabled = false;
+                
+                if(data.error) {
+                    alert(data.error);
+                    return;
+                }
+                
+                resultsSection.classList.remove('hidden');
+                document.getElementById('map-section').classList.remove('hidden');
+                
+                // Fetch the area heatmap data
+                const heatmapPayload = { area: payload.area, day: payload.day, slot: payload.slot, month: payload.month };
+                fetch('/api/predict_heatmap', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(heatmapPayload)
+                })
+                .then(res => res.json())
+                .then(heatData => {
+                    if (heatData.predictions) {
+                        renderHeatmap(heatData.predictions);
+                        setTimeout(() => {
+                            document.getElementById('map-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+                        }, 300);
+                    }
+                })
+                .catch(err => console.error(err));
+                
+                resultsSection.classList.add('grid');
+                
+                // Update Risk Badge
+                const badge = document.getElementById('risk-badge');
+                badge.textContent = data.risk_level;
+                if(data.raw_level === 'CRITICAL') badge.className = 'px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider text-white bg-purple-600';
+                else if(data.raw_level === 'HIGH') badge.className = 'px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider text-white bg-red-500';
+                else if(data.raw_level === 'MEDIUM') badge.className = 'px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider text-white bg-amber-500';
+                else badge.className = 'px-3 py-1 rounded-full text-sm font-bold uppercase tracking-wider text-white bg-green-500';
+                
+                document.getElementById('confidence-val').textContent = (data.confidence * 100).toFixed(0) + "%";
+                
+                const isDark = document.documentElement.classList.contains('dark');
+                const textColor = isDark ? '#94a3b8' : '#64748b'; 
+                
+                // Gauge Chart
+                let gaugeColor = '#22c55e';
+                if(data.raw_level === 'MEDIUM') gaugeColor = '#f59e0b';
+                if(data.raw_level === 'HIGH') gaugeColor = '#ef4444';
+                if(data.raw_level === 'CRITICAL') gaugeColor = '#9333ea';
+                
+                const traceGauge = {
+                    type: "indicator",
+                    mode: "gauge+number",
+                    value: data.risk_score,
+                    gauge: {
+                        axis: { range: [null, 100], tickcolor: textColor },
+                        bar: { color: "rgba(0,0,0,0)" }, // hide standard bar
+                        steps: [
+                            { range: [0, 35], color: "rgba(34,197,94,0.1)" },
+                            { range: [35, 75], color: "rgba(245,158,11,0.18)" },
+                            { range: [75, 100], color: "rgba(239,68,68,0.25)" }
+                        ],
+                        threshold: {
+                            line: { color: gaugeColor, width: 4 },
+                            thickness: 0.8,
+                            value: data.risk_score
+                        }
+                    }
+                };
+                Plotly.newPlot('chart-gauge', [traceGauge], {
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: textColor, family: 'Inter' },
+                    margin: { t: 30, b: 30, l: 30, r: 30 }
+                }, {responsive: true, displayModeBar: false});
+ 
+                // Top 3 Bar Chart
+                const topCrimes = data.top3.map(i => i[0]).reverse();
+                const topProbs = data.top3.map(i => (i[1] * 100).toFixed(1)).reverse();
+                
+                const traceTop3 = {
+                    x: topProbs,
+                    y: topCrimes,
+                    type: 'bar',
+                    orientation: 'h',
+                    text: topProbs.map(p => p + '%'),
+                    textposition: 'outside',
+                    marker: { color: '#3b82f6', borderRadius: 4 }
+                };
+                Plotly.newPlot('chart-top3', [traceTop3], {
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: textColor, family: 'Inter' },
+                    margin: { t: 10, b: 40, l: 120, r: 40 },
+                    xaxis: { showgrid: false, zeroline: false }
+                }, {responsive: true, displayModeBar: false});
+            })
+            .catch(err => {
+                console.error(err);
+                btnText.textContent = "Run Prediction Engine";
+                btnSpinner.classList.add('hidden');
+                runBtn.disabled = false;
+                alert("An error occurred running the prediction.");
+            });
+        });
+        
+        let predMap = null;
+        function renderHeatmap(predictions) {
+            if (!predMap) {
+                predMap = L.map('predictive-map', { scrollWheelZoom: false });
+                const isDark = document.documentElement.classList.contains('dark');
+                const tileUrl = isDark ? 
+                    'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png' : 
+                    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+                L.tileLayer(tileUrl, { attribution: '&copy; OpenStreetMap' }).addTo(predMap);
+            }
+            
+            if (predictions.length > 0) {
+                if (predictions.length === 1) {
+                    predMap.setView([predictions[0].lat, predictions[0].lon], 13);
+                } else {
+                    predMap.setView([22.2587, 71.1924], 7);
+                }
+            }
+            
+            // Clear existing layers
+            predMap.eachLayer((layer) => {
+                if (layer instanceof L.Circle) {
+                    predMap.removeLayer(layer);
+                }
+            });
+            
+            predictions.forEach(p => {
+                let color = '#22c55e'; // LOW
+                if (p.risk_level === 'MEDIUM') color = '#f59e0b';
+                else if (p.risk_level === 'HIGH') color = '#ef4444';
+                else if (p.risk_level === 'CRITICAL') color = '#9333ea';
+                
+                L.circle([p.lat, p.lon], {
+                    color: color,
+                    fillColor: color,
+                    fillOpacity: 0.5,
+                    radius: p.risk_score * 45 // scale radius by risk score for neighborhood level (approx 4km radius)
+                }).addTo(predMap).bindPopup(`<b>${p.area}</b><br/>Risk Score: ${p.risk_score.toFixed(1)}<br/>Level: ${p.risk_level}`);
+            });
+            
+            // Fix map rendering issue when unhidden
+            setTimeout(() => { predMap.invalidateSize(); }, 200);
+        }
+    });
+</script>
+{% endblock %}

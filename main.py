@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from utils import helpers as H
 from utils.data_loader import load_data
+from utils.translation import tr, tr_data
 from database import db
 from views import (home, analytics, map as map_page, predictions,
                    resources, anomalies, reports)
@@ -22,14 +23,28 @@ from views import (home, analytics, map as map_page, predictions,
 # page config
 # ---------------------------------------------------------------------------
 st.set_page_config(
-    page_title="CrimeIQ — Crime Pattern Analysis & Intelligence",
+    page_title="CrimeIQ: Crime Pattern Analysis & Intelligence",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 # session defaults
-st.session_state.setdefault("theme_mode", "Dark")
-st.session_state.setdefault("active_dataset", "synthetic")
+st.session_state.setdefault("theme_mode", "Light")
+st.session_state.setdefault("active_dataset", "database")
+st.session_state.setdefault("language", "English")
+
+# Autoload Gemini API key from key file if present and not already in session state
+if "gemini_api_key" not in st.session_state:
+    key_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemini_key.txt")
+    if os.path.exists(key_file):
+        try:
+            with open(key_file, "r", encoding="utf-8") as f:
+                saved_key = f.read().strip()
+                st.session_state["gemini_api_key"] = saved_key
+        except Exception:
+            st.session_state["gemini_api_key"] = ""
+    else:
+        st.session_state["gemini_api_key"] = ""
 
 H.inject_css()
 
@@ -37,98 +52,167 @@ H.inject_css()
 # data selection
 # ---------------------------------------------------------------------------
 def get_active_df():
-    source = st.session_state.get("active_dataset", "synthetic")
-    if source == "uploaded":
-        if "uploaded_df" in st.session_state:
-            return st.session_state["uploaded_df"]
-        else:
-            return load_data("synthetic")
-    return load_data("synthetic")
+    limit = st.session_state.get("db_limit", 500000)
+    return load_data("database", limit=limit)
 
 # ---------------------------------------------------------------------------
 # sidebar
 # ---------------------------------------------------------------------------
+t = H.get_theme()
 with st.sidebar:
-    st.markdown(
-        """
-        <div style="padding:6px 0 2px 0;">
-          <div style="font-size:1.45rem;font-weight:800;letter-spacing:-0.02em;
-                      line-height:1;">CrimeIQ</div>
-          <div style="font-size:0.7rem;color:#8b92a8;letter-spacing:0.14em;
-                      text-transform:uppercase;margin-top:4px;">
-            Crime Intelligence Suite</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.markdown("<hr style='margin:10px 0;border-color:#2d3348;'>",
-                unsafe_allow_html=True)
 
-    selected = option_menu(
-        menu_title=None,
-        options=["Command Center", "Crime Analytics", "Hotspot Map",
-                 "Predictive Analysis", "Resource Allocation",
-                 "Anomaly Detection", "Reports"],
-        icons=["speedometer2", "bar-chart-fill", "geo-alt-fill",
-               "graph-up-arrow", "shield-fill-check", "exclamation-triangle-fill",
-               "file-earmark-text-fill"],
-        default_index=0,
-        styles={
-            "container": {"padding": "0", "background-color": "transparent"},
-            "icon": {"color": "#8b92a8", "font-size": "16px"},
-            "nav-link": {
-                "font-size": "0.9rem", "color": "#c7cdda", "font-weight": "500",
-                "margin": "3px 0", "border-radius": "10px",
-                "--hover-color": "#252a3d",
-            },
-            "nav-link-selected": {
-                "background-color": "#3b82f6", "color": "white",
-                "font-weight": "600",
-            },
-        },
-    )
 
-    st.markdown("<hr style='margin:14px 0;border-color:#2d3348;'>",
+
+
+    st.markdown(f"<hr style='margin:14px 0;border-color:{t['border']};'>",
                 unsafe_allow_html=True)
 
     # ---- controls ----
-    st.markdown("##### Controls")
-    dataset_option = st.selectbox(
-        "Active Dataset Feed",
-        ["Preloaded Sample Feed", "Upload Custom CSV"],
-        index=0 if st.session_state["active_dataset"] == "synthetic" else 1,
-        help="Switch between the high-fidelity preloaded sample or upload your division's raw export CSV."
+    st.markdown(f"##### {tr('Controls')}")
+
+    limit_labels = {
+            100000: "100k (Fast)" if st.session_state['language'] == 'English' else "૧૦૦k (ઝડપી)",
+            500000: "500k (Recommended)" if st.session_state['language'] == 'English' else "૫૦૦k (ભલામણ કરેલ)",
+            1000000: "1M (Detailed)" if st.session_state['language'] == 'English' else "૧M (વિગતવાર)",
+            5000000: "Full 5M (Slow)" if st.session_state['language'] == 'English' else "કુલ ૫M (ધીમું)"
+        }
+    current_limit = st.session_state.get("db_limit", 500000)
+    limit_keys = list(limit_labels.keys())
+    default_idx = limit_keys.index(current_limit) if current_limit in limit_keys else 1
+        
+    st.selectbox(
+            tr("Preloaded Record Limit"),
+        options=limit_keys,
+        format_func=lambda x: limit_labels.get(x, str(x)),
+        index=default_idx,
+        key="db_limit",
+        help=tr("Choose the number of records to load from PostgreSQL. Larger sizes take longer to load.")
+        )
+
+
+    # ---- language selection ----
+    lang_choice = st.radio(
+        tr("Language"),
+        ["EN", "GU"],
+        index=0 if st.session_state["language"] == "English" else 1,
+        horizontal=True,
+        format_func=lambda x: "🇬🇧 " + x if x == "EN" else "🇮🇳 " + x
     )
-    
-    new_active = "synthetic" if dataset_option == "Preloaded Sample Feed" else "uploaded"
-    if new_active != st.session_state["active_dataset"]:
-        st.session_state["active_dataset"] = new_active
+    lang = "English" if lang_choice == "EN" else "ગુજરાતી"
+
+    if lang != st.session_state["language"]:
+        st.session_state["language"] = lang
         st.rerun()
 
-    if st.session_state["active_dataset"] == "uploaded" and "uploaded_df" not in st.session_state:
-        st.info("Use the CSV uploader on the **Command Center** page to import your data.")
+    # Gemini API Key input field for dynamic LLM translations
+    if lang == "ગુજરાતી":
+        api_key_label = "જેમિની API કી (LLM અનુવાદ માટે)"
+        api_key_help = "ઉચ્ચ ગુણવત્તાવાળા ડાયનેમિક અનુવાદો સક્ષમ કરવા માટે તમારી જેમિની API કી અહીં પેસ્ટ કરો. તે સ્થાનિક રીતે સેવ થઈ જશે."
+        
+        new_key = st.text_input(
+            api_key_label,
+            value=st.session_state.get("gemini_api_key", ""),
+            type="password",
+            help=api_key_help
+        ).strip()
+        
+        if new_key != st.session_state.get("gemini_api_key"):
+            st.session_state["gemini_api_key"] = new_key
+            key_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gemini_key.txt")
+            try:
+                with open(key_file, "w", encoding="utf-8") as f:
+                    f.write(new_key)
+            except Exception:
+                pass
+            st.rerun()
 
-    theme = st.radio("Theme", ["Dark", "Light"],
+    theme = st.radio(tr("Theme"), ["Dark", "Light"],
                      index=0 if st.session_state["theme_mode"] == "Dark" else 1,
-                     horizontal=True)
+                     horizontal=True,
+                     format_func=tr)
     if theme != st.session_state["theme_mode"]:
         st.session_state["theme_mode"] = theme
         st.rerun()
 
     # db status
-    db.init_db()
-    backend = db.backend_name()
-    badge_color = "#22c55e" if backend == "mysql" else "#f59e0b"
+    db_status = "ONLINE"
+    try:
+        db.init_db()
+        backend = db.backend_name()
+    except Exception:
+        backend = "postgresql"
+        db_status = "OFFLINE"
+
+    if db_status == "ONLINE":
+        badge_color = "#336791"
+        badge_text = "🐘 DB" if backend == "postgresql" else backend.upper()
+    else:
+        badge_color = "#ef4444"
+        badge_text = f"{backend.upper()} (OFF)"
+
     st.markdown(
-        f"<div style='margin-top:14px;font-size:0.78rem;color:#8b92a8;'>"
-        f"DB: <span style='color:{badge_color};font-weight:600;'>"
-        f"{backend.upper()}</span></div>",
+        f"<div style='margin-top:14px;font-size:0.85rem;color:#8b92a8;'>"
+        f"<span style='color:{badge_color};font-weight:600;'>"
+        f"{badge_text}</span></div>",
         unsafe_allow_html=True)
+
+t = H.get_theme()
+
+st.markdown(
+    f"""
+    <div style="padding:6px 0 2px 0;">
+      <div style="font-size:1.45rem;font-weight:800;letter-spacing:-0.02em;
+                  line-height:1; color:{t['text']};">CrimeIQ</div>
+      <div style="font-size:0.7rem;color:{t['muted']};letter-spacing:0.14em;
+                  text-transform:uppercase;margin-top:4px;">
+        {tr('Crime Intelligence Suite') if st.session_state['language'] == 'English' else 'ક્રાઈમ ઇન્ટેલિજન્સ સ્યુટ'}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+st.markdown(f"<hr style='margin:10px 0;border-color:{t['border']};'>",
+            unsafe_allow_html=True)
+
+
+menu_options = ["Command Center", "Crime Analytics", "Hotspot Map",
+                    "Predictive Analysis", "Resource Allocation",
+                    "Anomaly Detection", "Reports"]
+translated_menu_options = [tr(opt) for opt in menu_options]
+
+selected_translated = option_menu(
+    menu_title=None,
+    options=translated_menu_options,
+    icons=["shield-shaded", "bar-chart", "geo-alt", "lightning",
+           "people", "exclamation-triangle", "file-text"],
+    default_index=0,
+    orientation="horizontal",
+    styles={
+        "container": {"padding": "0!important", "background-color": "transparent"},
+        "icon": {"color": t["muted"], "font-size": "1.0rem"},
+        "nav-link": {
+            "font-size": "0.95rem", "text-align": "center", "margin": "4px 0",
+            "padding": "10px", "border-radius": "6px", "color": t["text"],
+            "font-weight": "500", "--hover-color": t["card2"]
+        },
+        "nav-link-selected": {
+            "background-color": t["accent"], "color": "#ffffff",
+            "font-weight": "600", "border-bottom": f"3px solid {t['accent']}"
+        }
+    },
+)
+
+selected = menu_options[translated_menu_options.index(selected_translated)]
+
 
 # ---------------------------------------------------------------------------
 # load data + route
 # ---------------------------------------------------------------------------
-df = get_active_df()
+db_error = None
+df = None
+try:
+    df = get_active_df()
+except Exception as e:
+    db_error = e
 
 PAGES = {
     "Command Center": home.render,
@@ -140,6 +224,12 @@ PAGES = {
     "Reports": reports.render,
 }
 
-PAGES[selected](df)
+if db_error is not None:
+    st.error(f"### ⚠️ {tr('Database Connection Error') if st.session_state['language'] == 'English' else 'ડેટાબેઝ કનેક્શન ભૂલ'}")
+    st.markdown(f"**{tr('Details:')}** `{db_error}`")
+    st.info(tr("Please start your PostgreSQL service, or switch to the **Preloaded Sample Feed** in the sidebar controls to explore the dashboard.") if st.session_state['language'] == 'English' else tr("કૃપા કરીને તમારી PostgreSQL સેવા શરૂ કરો, અથવા ડેશબોર્ડ જોવા માટે સાઇડબાર કંટ્રોલ્સમાં **Preloaded Sample Feed** પર સ્વિચ કરો."))
+else:
+    PAGES[selected](df)
 
 H.footer()
+

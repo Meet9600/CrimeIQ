@@ -1,0 +1,376 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{{ tr('Geospatial Hotspots') }}</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">{{ tr('Interactive crime density map highlighting critical zones.') }}</p>
+        </div>
+        <div class="bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-lg flex space-x-2 border border-gray-200 dark:border-gray-700">
+            <span class="w-3 h-3 mt-1 rounded-full bg-red-500"></span>
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">{{ tr('High Density') }}</span>
+        </div>
+    </div>
+
+    <!-- Filters Section -->
+    <div class="premium-card p-6 flex flex-wrap gap-4 items-end z-10 relative">
+        <div class="flex-1 min-w-[320px]">
+            <div class="flex justify-between items-center mb-1">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ tr('Date Range') }}</label>
+                <div class="flex space-x-1 text-xs">
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="7">1W</button>
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="30">1M</button>
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="365">1Y</button>
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="all">All</button>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <input type="date" id="filter-start-date" value="{{ min_date }}" data-min="{{ min_date }}" data-max="{{ max_date }}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <span class="text-gray-500">{{ tr('to') }}</span>
+                <input type="date" id="filter-end-date" value="{{ max_date }}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+            </div>
+        </div>
+        
+        <div class="flex-1 min-w-[150px]">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Crime Type') }}</label>
+            <select id="filter-type" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <option value="">{{ tr('All Types') }}</option>
+                {% for type in crime_types %}
+                <option value="{{ type }}">{{ type }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="flex-1 min-w-[150px]">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Area / Zone') }}</label>
+            <select id="filter-area" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <option value="All">{{ tr('All Areas') }}</option>
+                {% for a in areas %}
+                <option value="{{ a }}">{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="flex-1 min-w-[150px]">
+            <div class="flex justify-between items-center mb-1">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ tr('Hour of day') }}</label>
+                <div class="flex space-x-1 text-xs">
+                    <button class="quick-hour text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-hour="6-11" title="Morning">Morn</button>
+                    <button class="quick-hour text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-hour="12-16" title="Afternoon">Aft</button>
+                    <button class="quick-hour text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-hour="17-20" title="Evening">Eve</button>
+                    <button class="quick-hour text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-hour="21-5" title="Night">Night</button>
+                    <button class="quick-hour text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-hour="" title="All Hours">All</button>
+                </div>
+            </div>
+            <select id="filter-hour" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <option value="">{{ tr('Any Hour') }}</option>
+                <optgroup label="Quick Ranges">
+                    <option value="6-11">Morning (06:00 - 11:59)</option>
+                    <option value="12-16">Afternoon (12:00 - 16:59)</option>
+                    <option value="17-20">Evening (17:00 - 20:59)</option>
+                    <option value="21-5">Night (21:00 - 05:59)</option>
+                </optgroup>
+                <optgroup label="Specific Hours">
+                    {% for h in range(24) %}
+                    <option value="{{ h }}">{{ '%02d:00' % h }}</option>
+                    {% endfor %}
+                </optgroup>
+            </select>
+        </div>
+
+        <div>
+            <button id="apply-filters" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
+                {{ tr('Apply Filters') }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Map Toggles -->
+    <div class="flex space-x-6 items-center px-2 z-10 relative">
+        <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="toggle-points" class="sr-only peer" checked>
+            <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-brand-300 dark:peer-focus:ring-brand-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-brand-600"></div>
+            <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">{{ tr('Show Incident Points') }}</span>
+        </label>
+        <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="toggle-heatmap" class="sr-only peer">
+            <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-red-300 dark:peer-focus:ring-red-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-red-600"></div>
+            <span class="ms-3 text-sm font-medium text-gray-900 dark:text-gray-300">{{ tr('Show Density Heatmap') }}</span>
+        </label>
+        <label class="inline-flex items-center cursor-pointer ml-6 border-l pl-6 border-gray-300 dark:border-gray-700">
+            <input type="checkbox" id="toggle-mo" class="sr-only peer">
+            <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
+            <span class="ms-3 text-sm font-bold text-purple-700 dark:text-purple-400">{{ tr('AI: Find Serial M.O. Patterns') }}</span>
+        </label>
+    </div>
+
+    <!-- Map Container -->
+    <div class="premium-card overflow-hidden relative z-0">
+        <div id="map" class="h-[600px] w-full">
+            <div id="map-spinner" class="absolute inset-0 flex items-center justify-center bg-white/50 dark:bg-darkbg/50 backdrop-blur-sm z-50">
+                <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        let map;
+        let markersLayer;
+        let heatLayer;
+        let moLayer = null;
+        let currentPoints = [];
+
+        function updateLayers() {
+            if (!map) return;
+            const showPoints = document.getElementById('toggle-points').checked;
+            const showHeatmap = document.getElementById('toggle-heatmap').checked;
+            const showMO = document.getElementById('toggle-mo').checked;
+
+            markersLayer.clearLayers();
+            if (heatLayer) {
+                map.removeLayer(heatLayer);
+                heatLayer = null;
+            }
+            if (moLayer) {
+                map.removeLayer(moLayer);
+                moLayer = null;
+            }
+
+            if (showHeatmap && currentPoints.length > 0) {
+                const heatData = currentPoints.map(pt => [pt.lat, pt.lon, 1]);
+                heatLayer = L.heatLayer(heatData, {
+                    radius: 20,
+                    blur: 15,
+                    maxZoom: 15,
+                    gradient: {0.4: 'blue', 0.6: 'cyan', 0.7: 'lime', 0.8: 'yellow', 1.0: 'red'}
+                }).addTo(map);
+            }
+
+            if (showPoints && currentPoints.length > 0 && !showMO) {
+                currentPoints.forEach(point => {
+                    let popupContent = `<div class="font-sans text-sm"><b class="text-base block mb-1 text-gray-900">${point.type}</b>`;
+                    if(point.date) {
+                        const [y, m, d] = point.date.split('-');
+                        const formattedDate = `${d}-${m}-${y}`;
+                        popupContent += `<div class="text-gray-600 mb-0.5"><strong>Date:</strong> ${formattedDate}</div>`;
+                    }
+                    if(point.time) popupContent += `<div class="text-gray-600 mb-0.5"><strong>Time:</strong> ${point.time}</div>`;
+                    if(point.status) {
+                        let statusColor = point.status.toLowerCase().includes('open') || point.status.toLowerCase().includes('investigation') ? 'text-red-600' : 'text-green-600';
+                        popupContent += `<div><strong>Status:</strong> <span class="font-bold ${statusColor}">${point.status}</span></div>`;
+                    }
+                    popupContent += `</div>`;
+                    L.circleMarker([point.lat, point.lon], {
+                        radius: 4,
+                        fillColor: "#ef4444",
+                        color: "#b91c1c",
+                        weight: 1,
+                        opacity: 0.6,
+                        fillOpacity: 0.5
+                    }).addTo(markersLayer).bindPopup(popupContent);
+                });
+            }
+
+            if (showMO) {
+                fetchMoClusters();
+            }
+        }
+
+        function fetchMoClusters() {
+            const spinner = document.getElementById('map-spinner');
+            if (spinner) spinner.classList.remove('hidden');
+
+            const payload = {
+                start_date: document.getElementById('filter-start-date').value,
+                end_date: document.getElementById('filter-end-date').value,
+                type: document.getElementById('filter-type').value,
+                area: document.getElementById('filter-area').value,
+                hour: document.getElementById('filter-hour').value
+            };
+
+            fetch('/api/mo_clusters', { 
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (spinner) spinner.classList.add('hidden');
+                    if (data.success && data.clusters) {
+                        moLayer = L.layerGroup().addTo(map);
+                        data.clusters.forEach(cluster => {
+                            const latlngs = cluster.points.map(p => [p.lat, p.lng]);
+                            
+                            // Draw web lines
+                            L.polyline(latlngs, {
+                                color: '#a855f7',
+                                weight: 3,
+                                opacity: 0.7,
+                                dashArray: '5, 10'
+                            }).addTo(moLayer);
+
+                            // Draw markers
+                            cluster.points.forEach(p => {
+                                L.circleMarker([p.lat, p.lng], {
+                                    radius: 6,
+                                    fillColor: "#9333ea",
+                                    color: "#fff",
+                                    weight: 2,
+                                    opacity: 1,
+                                    fillOpacity: 0.8
+                                }).addTo(moLayer).bindPopup(`
+                                    <div class="font-bold text-purple-700">Serial Pattern Detected</div>
+                                    <div class="text-sm">Type: ${p.type}</div>
+                                    <div class="text-sm">Exact Time: ${p.date.replace(/(\d{4})-(\d{2})-(\d{2})/, '$3-$2-$1')}</div>
+                                `);
+                            });
+                        });
+                        
+                        // Zoom to first cluster if exists
+                        if (data.clusters.length > 0 && data.clusters[0].points.length > 0) {
+                            map.setView([data.clusters[0].points[0].lat, data.clusters[0].points[0].lng], 13);
+                        }
+                    }
+                });
+        }
+
+        function loadMapData() {
+            const spinner = document.getElementById('map-spinner');
+            if (spinner) spinner.classList.remove('hidden');
+
+            const startDate = document.getElementById('filter-start-date').value;
+            const endDate = document.getElementById('filter-end-date').value;
+            const type = document.getElementById('filter-type').value;
+            const area = document.getElementById('filter-area').value;
+            const hour = document.getElementById('filter-hour').value;
+
+            let url = `/api/hotspots_data?start_date=${startDate}&end_date=${endDate}`;
+            if (type) {
+                url += `&types[]=${encodeURIComponent(type)}`;
+            }
+            if (area) {
+                url += `&area=${encodeURIComponent(area)}`;
+            }
+            if (hour) {
+                url += `&hour=${encodeURIComponent(hour)}`;
+            }
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    if (spinner) spinner.classList.add('hidden');
+
+                    if (!map) {
+                        const isDark = document.documentElement.classList.contains('dark');
+                        const tileUrl = isDark 
+                            ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+                            : 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png';
+                        
+                        map = L.map('map', { scrollWheelZoom: false }).setView([data.points.length > 0 ? data.points[0].lat : 0, data.points.length > 0 ? data.points[0].lon : 0], 12);
+
+                        L.tileLayer(tileUrl, {
+                            attribution: '&copy; <a href="https://carto.com/">CARTO</a>',
+                            subdomains: 'abcd',
+                            maxZoom: 19
+                        }).addTo(map);
+                        
+                        markersLayer = L.layerGroup().addTo(map);
+                    } else {
+                        if (data.points.length > 0) {
+                            map.setView([data.points[0].lat, data.points[0].lon], map.getZoom());
+                        }
+                    }
+
+                    currentPoints = data.points;
+                    updateLayers();
+                })
+                .catch(error => {
+                    console.error('Error loading map data:', error);
+                    if (spinner) spinner.classList.add('hidden');
+                });
+        }
+
+        document.getElementById('apply-filters').addEventListener('click', loadMapData);
+        document.getElementById('toggle-points').addEventListener('change', updateLayers);
+        document.getElementById('toggle-heatmap').addEventListener('change', updateLayers);
+        document.getElementById('toggle-mo').addEventListener('change', updateLayers);
+        
+        // Check for URL parameters from Anomaly links
+        const params = new URLSearchParams(window.location.search);
+        if(params.has('area')) {
+            const a = document.getElementById('filter-area');
+            if(a) {
+                // Ensure option exists or just set it
+                const opts = Array.from(a.options).map(o => o.value);
+                if(opts.includes(params.get('area'))) a.value = params.get('area');
+            }
+        }
+        if(params.has('type')) {
+            const t = document.getElementById('filter-type');
+            if(t) {
+                const opts = Array.from(t.options).map(o => o.value);
+                if(opts.includes(params.get('type'))) t.value = params.get('type');
+            }
+        }
+        if(params.has('date')) {
+            document.getElementById('filter-start-date').value = params.get('date');
+            document.getElementById('filter-end-date').value = params.get('date');
+        }
+        
+        // Quick Date Logic
+        document.querySelectorAll('.quick-date').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const days = this.dataset.days;
+                const endInput = document.getElementById('filter-end-date');
+                const startInput = document.getElementById('filter-start-date');
+                
+                if (days === 'all') {
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startInput.dataset.min);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startInput.dataset.min;
+                        endInput.value = startInput.dataset.max;
+                    }
+                } else {
+                    const maxDate = new Date(startInput.dataset.max);
+                    const startDate = new Date(maxDate);
+                    startDate.setDate(startDate.getDate() - parseInt(days));
+                    
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startDate.toISOString().split('T')[0]);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startDate.toISOString().split('T')[0];
+                        endInput.value = startInput.dataset.max;
+                    }
+                }
+                loadMapData();
+            });
+        });
+
+        // Quick Hour Logic
+        document.querySelectorAll('.quick-hour').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                document.getElementById('filter-hour').value = this.dataset.hour;
+                loadMapData();
+            });
+        });
+        
+        loadMapData();
+    });
+</script>
+{% endblock %}

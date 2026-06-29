@@ -1,0 +1,422 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{{ tr('Command Center') }}</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">{{ tr('High-level operational overview and real-time anomaly detection.') }}</p>
+        </div>
+        <div class="flex items-center space-x-3 bg-white dark:bg-darkcard px-4 py-2 rounded-full shadow-sm border border-gray-100 dark:border-gray-800">
+            <span class="relative flex h-3 w-3">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+            </span>
+            <span class="text-sm font-semibold text-gray-700 dark:text-gray-300">{{ tr('System Active') }}</span>
+        </div>
+    </div>
+
+    <!-- Metrics Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <!-- {{ tr('Total Incidents') }} Card -->
+        <div class="premium-card p-6 group">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="metric-label">{{ tr('Total Incidents') }}</h3>
+                    <div class="flex items-baseline gap-2">
+                        <div id="metric-total" class="metric-value animate-pulse bg-gray-200 dark:bg-gray-700 h-10 w-24 rounded mt-1"></div>
+                    </div>
+                </div>
+                <div class="p-3 bg-brand-50 dark:bg-brand-900/30 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                    <svg class="w-6 h-6 text-brand-600 dark:text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+                <svg class="w-4 h-4 text-emerald-500 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                <span class="text-emerald-600 dark:text-emerald-400 font-medium">{{ tr('Live Feed Enabled') }}</span>
+            </div>
+        </div>
+
+        <!-- {{ tr('Top Category') }} Card -->
+        <div class="premium-card p-6 group">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="metric-label">{{ tr('Top Category') }}</h3>
+                    <div class="flex items-baseline gap-2">
+                        <div id="metric-top-category" class="metric-value text-2xl animate-pulse bg-gray-200 dark:bg-gray-700 h-10 w-32 rounded mt-1"></div>
+                    </div>
+                </div>
+                <div class="p-3 bg-amber-50 dark:bg-amber-900/30 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                    <svg class="w-6 h-6 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+                <span class="text-gray-500 dark:text-gray-400 font-medium">{{ tr('Most frequent offense type') }}</span>
+            </div>
+        </div>
+
+        <!-- {{ tr('Violent Crimes') }} Card -->
+        <div class="premium-card p-6 group">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="metric-label">{{ tr('Violent Crimes') }}</h3>
+                    <div class="flex items-baseline gap-2">
+                        <div id="metric-violent" class="text-3xl font-bold text-rose-600 dark:text-rose-500 mt-1 animate-pulse bg-gray-200 dark:bg-gray-700 h-10 w-24 rounded"></div>
+                    </div>
+                </div>
+                <div class="p-3 bg-rose-50 dark:bg-rose-900/30 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                    <svg class="w-6 h-6 text-rose-600 dark:text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+                <span class="text-gray-500 dark:text-gray-400 font-medium">{{ tr('Requires immediate allocation') }}</span>
+            </div>
+        </div>
+        
+        <!-- Average Daily Incidents -->
+        <div class="premium-card p-6 group">
+            <div class="flex justify-between items-start">
+                <div>
+                    <h3 class="metric-label">{{ tr('Avg Daily Load') }}</h3>
+                    <div class="flex items-baseline gap-2">
+                        <div id="metric-daily" class="metric-value animate-pulse bg-gray-200 dark:bg-gray-700 h-10 w-20 rounded mt-1"></div>
+                    </div>
+                </div>
+                <div class="p-3 bg-cyan-50 dark:bg-cyan-900/30 rounded-xl group-hover:scale-110 transition-transform duration-300">
+                    <svg class="w-6 h-6 text-cyan-600 dark:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-sm">
+                <span class="text-gray-500 dark:text-gray-400 font-medium">{{ tr('Estimated daily average') }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Main Content Card: Operational Overview -->
+        <div class="premium-card p-6 lg:col-span-2 flex flex-col space-y-8">
+            <!-- Top Section: 14-Day Trend -->
+            <div>
+                <div class="flex justify-between items-center mb-4">
+                    <div>
+                        <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ tr('14-Day Momentum Trend') }}</h3>
+                        <p class="text-sm text-gray-500 dark:text-gray-400">{{ tr('Daily incident volume over the last two weeks.') }}</p>
+                    </div>
+                    <a href="/api/export_pdf" class="text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400">{{ tr('Export Report &rarr;') | safe }}</a>
+                </div>
+                
+                <div id="chart-trend" class="h-64 w-full relative">
+                    <div id="trend-spinner" class="absolute inset-0 flex items-center justify-center">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Section: 24-Hour Cycle -->
+            <div class="border-t border-gray-100 dark:border-gray-800 pt-6">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ tr('24-Hour Peak Cycle') }}</h3>
+                    <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">{{ tr('Incident distribution across the 24 hours of the day.') }}</p>
+                </div>
+                <div id="chart-hours" class="h-64 w-full relative">
+                    <div id="hours-spinner" class="absolute inset-0 flex items-center justify-center">
+                        <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Anomaly Feed (Right Sidebar) -->
+        <div class="premium-card flex flex-col h-full">
+            <div class="p-6 border-b border-gray-100 dark:border-gray-800">
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                    {{ tr('Recent Anomalies') }}
+                </h3>
+            </div>
+            <div id="anomaly-feed-container" class="p-6 flex-1 overflow-y-auto space-y-4">
+                <div class="flex justify-center items-center h-32">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Deep Analysis Modal -->
+<div id="anomaly-modal" class="fixed inset-0 z-50 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div class="flex items-end justify-center min-h-screen pt-4 px-4 pb-20 text-center sm:block sm:p-0">
+        <!-- Background overlay -->
+        <div class="fixed inset-0 bg-gray-900/75 backdrop-blur-sm transition-opacity" aria-hidden="true" onclick="closeAnomalyModal()"></div>
+        <span class="hidden sm:inline-block sm:align-middle sm:h-screen" aria-hidden="true">&#8203;</span>
+        
+        <!-- Modal panel -->
+        <div class="relative inline-block align-bottom bg-white dark:bg-gray-800 rounded-xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg w-full border border-gray-200 dark:border-gray-700">
+            <div class="bg-white dark:bg-gray-800 px-4 pt-5 pb-4 sm:p-6 sm:pb-4">
+                <div class="sm:flex sm:items-start">
+                    <div id="modal-icon-container" class="mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10">
+                        <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                    </div>
+                    <div class="mt-3 text-center sm:mt-0 sm:ml-4 sm:text-left w-full">
+                        <h3 class="text-lg leading-6 font-bold text-gray-900 dark:text-white" id="modal-title">{{ tr('Anomaly Deep Analysis') }}</h3>
+                        <div class="mt-4 grid grid-cols-2 gap-4">
+                            <div class="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
+                                <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Area / Zone</p>
+                                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1" id="modal-area"></p>
+                            </div>
+                            <div class="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
+                                <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Crime Type') }}</p>
+                                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1" id="modal-crime"></p>
+                            </div>
+                            <div class="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
+                                <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Deviation Score') }}</p>
+                                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1" id="modal-score"></p>
+                            </div>
+                            <div class="bg-gray-50 dark:bg-gray-900 p-3 rounded-lg border border-gray-100 dark:border-gray-700">
+                                <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Detected On') }}</p>
+                                <p class="text-sm font-semibold text-gray-900 dark:text-white mt-1" id="modal-date"></p>
+                            </div>
+                        </div>
+                        <div class="mt-4">
+                            <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">{{ tr('Narrative Analysis') }}</p>
+                            <p class="text-sm text-gray-600 dark:text-gray-300 italic border-l-4 border-brand-500 pl-3 py-1" id="modal-narrative"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-gray-50 dark:bg-gray-900/50 px-4 py-3 sm:px-6 sm:flex sm:flex-row-reverse border-t border-gray-200 dark:border-gray-700">
+                <a id="modal-map-btn" href="/hotspots" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-brand-600 text-base font-medium text-white hover:bg-brand-700 sm:ml-3 sm:w-auto sm:text-sm">{{ tr('View on Map') }}</a>
+                <a id="modal-resource-btn" href="/resources" class="mt-3 w-full inline-flex justify-center rounded-lg border border-gray-300 dark:border-gray-600 shadow-sm px-4 py-2 bg-white dark:bg-gray-800 text-base font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 sm:mt-0 sm:ml-3 sm:w-auto sm:text-sm">{{ tr('Allocate Resources') }}</a>
+                <button type="button" onclick="closeAnomalyModal()" class="mt-3 w-full inline-flex justify-center rounded-lg border border-transparent px-4 py-2 bg-transparent text-base font-medium text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 sm:mt-0 sm:w-auto sm:text-sm">{{ tr('Close') }}</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        // Fetch and plot data
+        fetch('/api/overview')
+            .then(response => response.json())
+            .then(data => {
+                // Populate metrics safely
+                const tInc = document.getElementById('metric-total');
+                tInc.textContent = data.total_incidents.toLocaleString();
+                tInc.className = 'metric-value';
+                
+                const categories = Object.keys(data.categories);
+                const counts = Object.values(data.categories);
+                
+                const tCat = document.getElementById('metric-top-category');
+                tCat.textContent = categories.length > 0 ? categories[0] : 'N/A';
+                tCat.className = 'metric-value text-2xl truncate';
+                
+                const tViol = document.getElementById('metric-violent');
+                const violentCount = data.categories['Violent'] || 0;
+                tViol.textContent = violentCount.toLocaleString();
+                tViol.className = 'text-3xl font-bold text-rose-600 dark:text-rose-500 mt-1';
+                
+                const tDaily = document.getElementById('metric-daily');
+                tDaily.textContent = Math.floor(data.total_incidents / 365).toLocaleString();
+                tDaily.className = 'metric-value';
+                
+                renderTrendChart(data.recent_trend || {});
+                renderHoursChart(data.hour_dist || {});
+                renderAnomalies(data.recent_anomalies || []);
+            })
+            .catch(error => {
+                console.error('Error fetching data:', error);
+            });
+
+        function renderTrendChart(trendData) {
+            const spinner = document.getElementById('trend-spinner');
+            if (spinner) spinner.remove();
+            
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b'; 
+            const gridColor = isDark ? '#334155' : '#e2e8f0'; 
+            
+            const dates = Object.keys(trendData);
+            const counts = Object.values(trendData);
+            
+            const trace = {
+                x: dates,
+                y: counts,
+                type: 'scatter',
+                mode: 'lines',
+                fill: 'tozeroy',
+                line: { color: '#6366f1', width: 3, shape: 'spline', smoothing: 1.3 }, // brand-500
+                fillcolor: isDark ? 'rgba(99, 102, 241, 0.1)' : 'rgba(99, 102, 241, 0.15)',
+                hovertemplate: '<b>%{x}</b><br>%{y} incidents<extra></extra>'
+            };
+            
+            const layout = {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { color: textColor, family: 'Inter, system-ui, sans-serif' },
+                margin: { t: 10, l: 40, r: 10, b: 30 },
+                xaxis: {
+                    gridcolor: gridColor,
+                    zerolinecolor: gridColor,
+                    tickfont: { size: 11, weight: 500 },
+                    tickformat: '%d-%m-%Y',
+                    nticks: 7
+                },
+                yaxis: {
+                    gridcolor: gridColor,
+                    zerolinecolor: gridColor,
+                    tickfont: { size: 12, weight: 600 }
+                },
+                hoverlabel: {
+                    bgcolor: isDark ? '#1e293b' : '#ffffff',
+                    font: { family: 'Inter', color: isDark ? '#ffffff' : '#0f172a' },
+                    bordercolor: 'transparent'
+                }
+            };
+            
+            Plotly.newPlot('chart-trend', [trace], layout, {responsive: true, displayModeBar: false});
+        }
+
+        function renderHoursChart(hoursData) {
+            const spinner = document.getElementById('hours-spinner');
+            if (spinner) spinner.remove();
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#64748b'; 
+            const gridColor = isDark ? '#334155' : '#e2e8f0'; 
+
+            const hours = Object.keys(hoursData).map(h => `${h}:00`);
+            const counts = Object.values(hoursData);
+
+            const trace = {
+                x: hours,
+                y: counts,
+                type: 'scatter',
+                mode: 'lines+markers',
+                fill: 'tozeroy',
+                line: { color: '#f59e0b', width: 2, shape: 'spline', smoothing: 1.3 }, // amber-500
+                marker: { color: '#f59e0b', size: 6 },
+                fillcolor: isDark ? 'rgba(245, 158, 11, 0.1)' : 'rgba(245, 158, 11, 0.15)',
+                hovertemplate: '<b>%{x}</b><br>%{y} incidents<extra></extra>'
+            };
+
+            const layout = {
+                paper_bgcolor: 'rgba(0,0,0,0)',
+                plot_bgcolor: 'rgba(0,0,0,0)',
+                font: { color: textColor, family: 'Inter, system-ui, sans-serif' },
+                margin: { t: 10, l: 40, r: 10, b: 30 },
+                xaxis: {
+                    gridcolor: gridColor,
+                    zerolinecolor: gridColor,
+                    tickfont: { size: 11, weight: 500 },
+                    nticks: 12
+                },
+                yaxis: {
+                    gridcolor: gridColor,
+                    zerolinecolor: gridColor,
+                    tickfont: { size: 12, weight: 600 }
+                },
+                hoverlabel: {
+                    bgcolor: isDark ? '#1e293b' : '#ffffff',
+                    font: { family: 'Inter', color: isDark ? '#ffffff' : '#0f172a' },
+                    bordercolor: 'transparent'
+                }
+            };
+
+            Plotly.newPlot('chart-hours', [trace], layout, {responsive: true, displayModeBar: false});
+        }
+
+        // Handle theme changing to redraw plotly colors correctly
+        window.addEventListener('theme-changed', function() {
+            // Need to refetch or re-render layout, for now simple reload
+            location.reload();
+        });
+
+        // Global anomalies array to access in modal
+        window._currentAnomalies = [];
+
+        function renderAnomalies(anomalies) {
+            window._currentAnomalies = anomalies;
+            const container = document.getElementById('anomaly-feed-container');
+            container.innerHTML = '';
+            
+            if (anomalies.length === 0) {
+                container.innerHTML = `
+                <div class="flex flex-col items-center justify-center h-40 text-center">
+                    <svg class="w-10 h-10 text-gray-300 dark:text-gray-600 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    <p class="text-sm font-medium text-gray-500 dark:text-gray-400">No recent anomalies detected.</p>
+                </div>`;
+                return;
+            }
+            
+            anomalies.forEach((anom, idx) => {
+                const isHigh = anom.severity.toLowerCase() === 'high' || anom.deviation_score > 2.5;
+                const colorClass = isHigh ? 'rose' : 'amber';
+                const priority = isHigh ? 'High Priority' : 'Medium Priority';
+                
+                const card = document.createElement('div');
+                card.className = `bg-${colorClass}-50/50 dark:bg-${colorClass}-900/10 rounded-xl p-4 border border-${colorClass}-100 dark:border-${colorClass}-900/30 cursor-pointer hover:shadow-md transition-shadow`;
+                card.onclick = () => openAnomalyModal(idx);
+                card.innerHTML = `
+                    <div class="flex items-start">
+                        <div class="w-2 h-2 mt-1.5 rounded-full bg-${colorClass}-500 mr-3 flex-shrink-0 animate-pulse"></div>
+                        <div>
+                            <h4 class="text-sm font-bold text-gray-900 dark:text-white">Unusual ${anom.crime_type}</h4>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">${anom.area} (Score: ${anom.deviation_score.toFixed(1)})</p>
+                            <p class="text-[0.65rem] uppercase font-bold text-${colorClass}-600 dark:text-${colorClass}-400 mt-2 tracking-wider">${priority}</p>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+    });
+
+    function openAnomalyModal(idx) {
+        const anom = window._currentAnomalies[idx];
+        if (!anom) return;
+        
+        document.getElementById('modal-area').textContent = anom.area;
+        document.getElementById('modal-crime').textContent = anom.crime_type;
+        document.getElementById('modal-score').textContent = anom.deviation_score.toFixed(2) + " SD";
+        document.getElementById('modal-date').textContent = anom.date;
+        
+        // Lean Template Narrative Generator
+        let narrative = "";
+        const score = anom.deviation_score;
+        if (score >= 3.0) {
+            narrative = `CRITICAL ALERT: The volume of ${anom.crime_type} in ${anom.area} represents a massive deviation (${score.toFixed(1)} standard deviations) from historical norms. Immediate tactical response and resource deployment to this zone is strongly advised.`;
+            document.getElementById('modal-icon-container').className = "mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10 bg-rose-100 text-rose-600 dark:bg-rose-900/50 dark:text-rose-400";
+        } else if (score >= 2.0) {
+            narrative = `SIGNIFICANT SPIKE: We have detected an unusual surge in ${anom.crime_type} activities in ${anom.area}, exceeding normal bounds by ${score.toFixed(1)} SD. Please monitor this zone closely and adjust patrol routes.`;
+            document.getElementById('modal-icon-container').className = "mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10 bg-amber-100 text-amber-600 dark:bg-amber-900/50 dark:text-amber-400";
+        } else {
+            narrative = `MODERATE DEVIATION: The frequency of ${anom.crime_type} in ${anom.area} is currently ${score.toFixed(1)} SD above normal. While not critical, this requires logged observation and potential preventative measures.`;
+            document.getElementById('modal-icon-container').className = "mx-auto flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-full sm:mx-0 sm:h-10 sm:w-10 bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-400";
+        }
+        
+        document.getElementById('modal-narrative').textContent = narrative;
+        
+        // Make buttons contextual
+        const mapUrl = `/hotspots?area=${encodeURIComponent(anom.area)}&type=${encodeURIComponent(anom.crime_type)}&date=${encodeURIComponent(anom.date)}`;
+        document.getElementById('modal-map-btn').href = mapUrl;
+        
+        const resUrl = `/resources?category=${encodeURIComponent(anom.category || 'All Categories')}&date=${encodeURIComponent(anom.date)}`;
+        document.getElementById('modal-resource-btn').href = resUrl;
+        
+        document.getElementById('anomaly-modal').classList.remove('hidden');
+    }
+    
+    function closeAnomalyModal() {
+        document.getElementById('anomaly-modal').classList.add('hidden');
+    }
+</script>
+{% endblock %}

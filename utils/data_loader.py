@@ -14,7 +14,6 @@ The canonical crime schema used across the whole app:
 
 import numpy as np
 import pandas as pd
-import streamlit as st
 
 # ---------------------------------------------------------------------------
 # Reference data — sample jurisdiction districts.
@@ -46,6 +45,46 @@ AREA_PROFILES = {
     "Mehsana":        {"center": (23.5880, 72.3693), "weight": 0.7},
     "Bharuch":        {"center": (21.7051, 72.9959), "weight": 0.9},
     "Kutch (Bhuj)":   {"center": (23.2420, 69.6669), "weight": 0.6},
+    
+    # Neighborhood / Police Station Granular Coords
+    "Ahmedabad - Navrangpura": {"center": (23.0365, 72.5527), "weight": 1.0},
+    "Ahmedabad - Satellite": {"center": (23.0261, 72.5159), "weight": 1.0},
+    "Ahmedabad - Maninagar": {"center": (22.9972, 72.6025), "weight": 1.0},
+    "Ahmedabad - Vastrapur": {"center": (23.0365, 72.5284), "weight": 1.0},
+    "Ahmedabad - Bapunagar": {"center": (23.0392, 72.6366), "weight": 1.0},
+    "Ahmedabad - SG Highway": {"center": (23.0760, 72.5273), "weight": 1.0},
+    "Ahmedabad - Ellisbridge": {"center": (23.0244, 72.5663), "weight": 1.0},
+    
+    "Surat - Adajan": {"center": (21.1959, 72.7933), "weight": 1.0},
+    "Surat - Varachha": {"center": (21.2168, 72.8596), "weight": 1.0},
+    "Surat - Piplod": {"center": (21.1578, 72.7681), "weight": 1.0},
+    "Surat - Katargam": {"center": (21.2291, 72.8224), "weight": 1.0},
+    "Surat - Udhna": {"center": (21.1643, 72.8466), "weight": 1.0},
+    "Surat - Dumas": {"center": (21.0827, 72.7126), "weight": 1.0},
+    
+    "Vadodara - Alkapuri": {"center": (22.3131, 73.1678), "weight": 1.0},
+    "Vadodara - Sayajigunj": {"center": (22.3113, 73.1865), "weight": 1.0},
+    "Vadodara - Gotri": {"center": (22.3175, 73.1417), "weight": 1.0},
+    "Vadodara - Makarpura": {"center": (22.2599, 73.1979), "weight": 1.0},
+    "Vadodara - Waghodia": {"center": (22.3023, 73.2389), "weight": 1.0},
+    
+    "Bhavnagar - Waghawadi": {"center": (21.7513, 72.1382), "weight": 1.0},
+    "Bhavnagar - Nilambaug": {"center": (21.7656, 72.1485), "weight": 1.0},
+    
+    "Jamnagar - Central": {"center": (22.4707, 70.0577), "weight": 1.0},
+    "Jamnagar - Port": {"center": (22.4820, 70.0450), "weight": 1.0},
+    
+    "Kutch - Bhuj Central": {"center": (23.2420, 69.6669), "weight": 1.0},
+    "Kutch - Gandhidham": {"center": (23.0753, 70.1337), "weight": 1.0},
+    
+    "Mehsana - Modhera Road": {"center": (23.5880, 72.3693), "weight": 1.0},
+    
+    "Anand - Vallabh Vidyanagar": {"center": (22.5487, 72.9248), "weight": 1.0},
+    
+    "Bharuch - Ankleshwar": {"center": (21.6264, 73.0152), "weight": 1.0},
+    "Bharuch - GNFC": {"center": (21.7225, 73.0076), "weight": 1.0},
+    
+    "Junagadh - Central": {"center": (21.5222, 70.4579), "weight": 1.0}
 }
 
 # crime_type -> category mapping with relative base frequency.
@@ -137,38 +176,38 @@ def generate_synthetic_data(n_records: int = 18000, seed: int = 42) -> pd.DataFr
             # --- temporal effects ---
             if cat == "Violent":
                 if hour >= 20 or hour < 4:
-                    w[j] *= 2.1
+                    w[j] *= 80.0
                 elif 4 <= hour < 10:
-                    w[j] *= 0.5
+                    w[j] *= 0.001
             if c in ("Theft", "Vehicle Theft", "Chain Snatching"):
                 if 9 <= hour < 21:
-                    w[j] *= 1.7
+                    w[j] *= 60.0
                 else:
-                    w[j] *= 0.6
+                    w[j] *= 0.001
             if c == "Chain Snatching" and 17 <= hour < 21:
-                w[j] *= 2.2          # evening market-hour snatching
+                w[j] *= 80.0          # evening market-hour snatching
             if c == "House Burglary" and 10 <= hour < 16:
-                w[j] *= 1.9          # daytime break-ins when homes are empty
+                w[j] *= 80.0          # daytime break-ins when homes are empty
             if c == "Cyber Fraud" and 9 <= hour < 18:
-                w[j] *= 1.4
+                w[j] *= 80.0
             if c == "Narcotics (NDPS)" and (hour >= 22 or hour < 5):
-                w[j] *= 2.4
+                w[j] *= 120.0
             if c == "Public Nuisance" and (hour >= 21 or hour < 3):
-                w[j] *= 1.8
+                w[j] *= 60.0
             # --- spatial effects ---
             if c in ("Chain Snatching", "Vehicle Theft", "Theft") and area in metro:
-                w[j] *= 1.8
+                w[j] *= 30.0
             if cat == "Violent" and area in metro:
-                w[j] *= 1.4
+                w[j] *= 30.0
             if c == "Cyber Fraud" and area in ("Ahmedabad City", "Gandhinagar",
                                                "Surat City"):
-                w[j] *= 2.2          # IT / urban concentration
+                w[j] *= 60.0          # IT / urban concentration
             if c == "House Burglary" and area in residential:
-                w[j] *= 2.0
+                w[j] *= 60.0
             if c == "Narcotics (NDPS)" and area in coastal:
-                w[j] *= 2.5          # coastal smuggling routes
+                w[j] *= 80.0          # coastal smuggling routes
             if c == "Cheating" and area in metro:
-                w[j] *= 1.5
+                w[j] *= 40.0
         return w / w.sum()
 
     records = []
@@ -239,6 +278,7 @@ _COLUMN_ALIASES = {
     "status": ["status", "case_status", "disposition", "arrest", "resolution", "disposal", "disposal_type", "arrest_status"],
     "latitude": ["latitude", "lat", "y_coordinate", "y"],
     "longitude": ["longitude", "lon", "lng", "long", "x_coordinate", "x"],
+    "case_id": ["case_id", "case id", "fir_no", "fir no", "incident_id", "incident id", "case_number", "case number"],
 }
 
 
@@ -276,7 +316,13 @@ def normalize_crime_dataframe(raw: pd.DataFrame) -> pd.DataFrame:
         )
 
     out = pd.DataFrame()
-    out["date"] = pd.to_datetime(raw[date_col], errors="coerce")
+    try:
+        # Try fast parsing first with standard format to avoid slow auto-inference
+        out["date"] = pd.to_datetime(raw[date_col], format="%Y-%m-%d %H:%M:%S", errors="coerce")
+        if out["date"].isna().all() and not raw[date_col].isna().all():
+            out["date"] = pd.to_datetime(raw[date_col], errors="coerce")
+    except Exception:
+        out["date"] = pd.to_datetime(raw[date_col], errors="coerce")
     out = out.dropna(subset=["date"])
     out["crime_type"] = raw.loc[out.index, type_col].astype(str)
 
@@ -295,32 +341,69 @@ def normalize_crime_dataframe(raw: pd.DataFrame) -> pd.DataFrame:
     out["latitude"] = pd.to_numeric(raw.loc[out.index, lat_col], errors="coerce") if lat_col else np.nan
     out["longitude"] = pd.to_numeric(raw.loc[out.index, lon_col], errors="coerce") if lon_col else np.nan
     
-    # Smart coordinate resolver for preloaded districts
-    rng = np.random.default_rng(0)
-    for idx, row in out.iterrows():
-        lat_val = row["latitude"]
-        lon_val = row["longitude"]
-        if pd.isna(lat_val) or pd.isna(lon_val):
+    # Smart coordinate resolver for preloaded districts (highly optimized and vectorized)
+    missing_mask = out["latitude"].isna() | out["longitude"].isna()
+    if missing_mask.any():
+        rng = np.random.default_rng(0)
+        missing_areas = out.loc[missing_mask, "area"].unique()
+        
+        area_to_center = {}
+        for area_str in missing_areas:
+            area_str_clean = str(area_str).strip().lower()
             resolved = False
-            area_str = str(row["area"]).strip().lower()
             for name, profile in AREA_PROFILES.items():
-                if name.lower() in area_str or area_str in name.lower():
-                    center = profile["center"]
-                    out.loc[idx, "latitude"] = center[0] + rng.normal(0, 0.012)
-                    out.loc[idx, "longitude"] = center[1] + rng.normal(0, 0.015)
+                if name.lower() in area_str_clean or area_str_clean in name.lower():
+                    area_to_center[area_str] = profile["center"]
                     resolved = True
                     break
             if not resolved:
-                out.loc[idx, "latitude"] = CITY_CENTER[0] + rng.normal(0, 0.02)
-                out.loc[idx, "longitude"] = CITY_CENTER[1] + rng.normal(0, 0.02)
+                area_to_center[area_str] = CITY_CENTER
+                
+        area_to_lat = {k: v[0] for k, v in area_to_center.items()}
+        area_to_lon = {k: v[1] for k, v in area_to_center.items()}
+        
+        area_to_lat_std = {k: (0.012 if v != CITY_CENTER else 0.02) for k, v in area_to_center.items()}
+        area_to_lon_std = {k: (0.015 if v != CITY_CENTER else 0.02) for k, v in area_to_center.items()}
+        
+        missing_area_series = out.loc[missing_mask, "area"]
+        lat_centers = missing_area_series.map(area_to_lat).values
+        lon_centers = missing_area_series.map(area_to_lon).values
+        
+        lat_std = missing_area_series.map(area_to_lat_std).values
+        lon_std = missing_area_series.map(area_to_lon_std).values
+        
+        n_missing = len(lat_centers)
+        noise_lat = rng.normal(0, lat_std, size=n_missing)
+        noise_lon = rng.normal(0, lon_std, size=n_missing)
+        
+        out.loc[missing_mask, "latitude"] = lat_centers + noise_lat
+        out.loc[missing_mask, "longitude"] = lon_centers + noise_lon
 
-    # derive temporal features
+    # derive temporal features (highly optimized and vectorized)
     out["hour"] = out["date"].dt.hour
-    out["day_of_week"] = out["date"].dt.day_name()
+    
+    # Speed up day_of_week mapping instead of slow day_name()
+    days_map = {0: "Monday", 1: "Tuesday", 2: "Wednesday", 3: "Thursday", 4: "Friday", 5: "Saturday", 6: "Sunday"}
+    out["day_of_week"] = out["date"].dt.dayofweek.map(days_map)
+    
     out["month"] = out["date"].dt.month
     out["year"] = out["date"].dt.year
-    out["category"] = out["crime_type"].apply(_categorise)
-    out["case_id"] = [f"REC-{i}" for i in range(len(out))]
+    
+    # Vectorized crime type categorisation via unique values mapping to avoid 5M Python loop calls
+    unique_types = out["crime_type"].unique()
+    type_to_cat = {t: _categorise(t) for t in unique_types}
+    out["category"] = out["crime_type"].map(type_to_cat)
+    
+    case_col = _find_col(cols, _COLUMN_ALIASES["case_id"])
+    if case_col:
+        out["case_id"] = raw.loc[out.index, case_col].astype(str)
+    else:
+        out["case_id"] = [f"REC-{i}" for i in range(len(out))]
+
+    # Convert highly repetitive object columns to category dtype to reduce memory consumption
+    for c in ["crime_type", "category", "area", "status", "day_of_week"]:
+        if c in out.columns:
+            out[c] = out[c].astype("category")
 
     out = out[[
         "case_id", "date", "hour", "day_of_week", "month", "year",
@@ -331,7 +414,28 @@ def normalize_crime_dataframe(raw: pd.DataFrame) -> pd.DataFrame:
 
 def load_uploaded_csv(file) -> pd.DataFrame:
     """Normalise a user CSV into the canonical schema. Raises ValueError on failure."""
-    raw = pd.read_csv(file)
+    # Read headers only to identify which columns to parse, reducing read time and RAM usage
+    header_df = pd.read_csv(file, nrows=0)
+    cols = header_df.columns.tolist()
+    
+    date_col = _find_col(cols, _COLUMN_ALIASES["date"])
+    type_col = _find_col(cols, _COLUMN_ALIASES["crime_type"])
+    if date_col is None or type_col is None:
+        raise ValueError(
+            "DataFrame must contain at least a date column and a crime-type column."
+        )
+        
+    area_col = _find_col(cols, _COLUMN_ALIASES["area"])
+    status_col = _find_col(cols, _COLUMN_ALIASES["status"])
+    lat_col = _find_col(cols, _COLUMN_ALIASES["latitude"])
+    lon_col = _find_col(cols, _COLUMN_ALIASES["longitude"])
+    
+    usecols = [c for c in [date_col, type_col, area_col, status_col, lat_col, lon_col] if c is not None]
+    
+    if hasattr(file, "seek"):
+        file.seek(0)
+        
+    raw = pd.read_csv(file, usecols=usecols)
     return normalize_crime_dataframe(raw)
 
 
@@ -348,17 +452,23 @@ def load_live_feed(city: str, limit: int = 5000) -> pd.DataFrame:
     return normalize_crime_dataframe(raw)
 
 
-@st.cache_data(show_spinner=False)
-def load_data(source_key: str = "synthetic", n_records: int = 18000) -> pd.DataFrame:
+def load_data(source_key: str = "synthetic", limit: int = 500000, n_records: int = 18000, *args, **kwargs) -> pd.DataFrame:
     """
     Cached data entry point. `source_key` lets the cache invalidate when the
     user uploads a new file or selects a different live data feed.
     """
-    if source_key == "synthetic":
-        return generate_synthetic_data(n_records=n_records)
+    actual_limit = limit
+    if "limit" in kwargs:
+        actual_limit = kwargs["limit"]
+        
+    if source_key == "database":
+        from database import db
+        return db.fetch_crimes(limit=actual_limit)
+    elif source_key == "synthetic":
+        return generate_synthetic_data(n_records=18000)
     elif source_key == "chicago":
         return load_live_feed("chicago", limit=5000)
     elif source_key == "sf":
         return load_live_feed("sf", limit=5000)
     else:
-        return generate_synthetic_data(n_records=n_records)
+        return generate_synthetic_data(n_records=actual_limit if actual_limit else 18000)

@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{{ tr('Crime Analytics') }}</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">Deep dive into incident trends, categories, and temporal patterns.</p>
+        </div>
+        <a href="/api/export_pdf" class="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors shadow-sm inline-block">
+            Download Report
+        </a>
+    </div>
+
+    <!-- Filters Section -->
+    <div class="premium-card p-6 flex flex-wrap gap-4 items-end">
+        <div class="flex-1 min-w-[320px]">
+            <div class="flex justify-between items-center mb-1">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ tr('Date Range') }}</label>
+                <div class="flex space-x-1 text-xs">
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="7">1W</button>
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="30">1M</button>
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="365">1Y</button>
+                    <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors" data-days="all">All</button>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <input type="date" id="filter-start-date" value="{{ min_date }}" data-min="{{ min_date }}" data-max="{{ max_date }}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <span class="text-gray-500">{{ tr('to') }}</span>
+                <input type="date" id="filter-end-date" value="{{ max_date }}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+            </div>
+        </div>
+        
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Crime Type') }}</label>
+            <select id="filter-type" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <option value="">{{ tr('All Types') }}</option>
+                {% for type in crime_types %}
+                <option value="{{ type }}">{{ type }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="flex-1 min-w-[200px]">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Area / Zone') }}</label>
+            <select id="filter-area" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                <option value="All">{{ tr('All Areas') }}</option>
+                {% for a in areas %}
+                <option value="{{ a }}">{{ a }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div>
+            <button id="apply-filters" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors shadow-sm">
+                {{ tr('Apply Filters') }}
+            </button>
+        </div>
+    </div>
+
+    <!-- Charts Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- Trend Chart -->
+        <div class="premium-card p-6 lg:col-span-2">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Temporal Trend Analysis') }}</h3>
+            <div id="chart-trends" class="h-[400px] w-full relative">
+                <div class="absolute inset-0 flex items-center justify-center chart-spinner">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Crime Types Donut -->
+        <div class="premium-card p-6">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Crime Type Distribution') }}</h3>
+            <div id="chart-types" class="h-80 w-full relative">
+                <div class="absolute inset-0 flex items-center justify-center chart-spinner">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Areas Horizontal Bar -->
+        <div class="premium-card p-6">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Top 10 High-Risk Areas</h3>
+            <div id="chart-areas" class="h-80 w-full relative">
+                <div class="absolute inset-0 flex items-center justify-center chart-spinner">
+                    <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-brand-600"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        
+        function loadData() {
+            // Show spinners
+            document.querySelectorAll('.chart-spinner').forEach(el => el.classList.remove('hidden'));
+
+            const startDate = document.getElementById('filter-start-date').value;
+            const endDate = document.getElementById('filter-end-date').value;
+            const area = document.getElementById('filter-area').value;
+            const type = document.getElementById('filter-type').value;
+
+            let url = `/api/analytics_data?start_date=${startDate}&end_date=${endDate}&area=${area}`;
+            if (type) {
+                url += `&types[]=${encodeURIComponent(type)}`;
+            }
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    document.querySelectorAll('.chart-spinner').forEach(el => el.classList.add('hidden'));
+                
+                const isDark = document.documentElement.classList.contains('dark');
+                const textColor = isDark ? '#94a3b8' : '#64748b'; 
+                const gridColor = isDark ? '#334155' : '#e2e8f0'; 
+                const layoutBase = {
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: textColor, family: 'Inter, system-ui, sans-serif' },
+                    margin: { t: 10, l: 40, r: 20, b: 40 }
+                };
+
+                // Trend Chart
+                const traceTrend = {
+                    x: data.trend_dates,
+                    y: data.trend_counts,
+                    type: 'scatter',
+                    mode: 'lines',
+                    line: { color: '#6875f5', width: 2 },
+                    fill: 'tozeroy',
+                    fillcolor: 'rgba(104, 117, 245, 0.1)'
+                };
+                Plotly.newPlot('chart-trends', [traceTrend], {
+                    ...layoutBase,
+                    xaxis: { gridcolor: gridColor, zerolinecolor: gridColor, tickformat: '%d-%m-%Y' },
+                    yaxis: { gridcolor: gridColor, zerolinecolor: gridColor }
+                }, {responsive: true, displayModeBar: false});
+
+                // Types Donut
+                const types = Object.keys(data.crime_types);
+                const counts = Object.values(data.crime_types);
+                const traceDonut = {
+                    labels: types,
+                    values: counts,
+                    type: 'pie',
+                    hole: 0.6,
+                    textinfo: 'percent',
+                    textposition: 'inside',
+                    marker: {
+                        // Highly distinct colors: Red, Green, Yellow, Blue, Orange, Purple, Cyan, Magenta, Lime, Pink
+                        colors: ['#e6194b', '#3cb44b', '#ffe119', '#4363d8', '#f58231', '#911eb4', '#42d4f4', '#f032e6', '#bfef45', '#fabed4']
+                    }
+                };
+                Plotly.newPlot('chart-types', [traceDonut], {
+                    ...layoutBase,
+                    margin: { t: 10, l: 10, r: 10, b: 10 },
+                    showlegend: true
+                }, {responsive: true, displayModeBar: false});
+
+                // Areas Bar
+                const areas = Object.keys(data.areas).reverse(); // reverse for horizontal bar
+                const areaCounts = Object.values(data.areas).reverse();
+                const traceAreas = {
+                    x: areaCounts,
+                    y: areas,
+                    type: 'bar',
+                    orientation: 'h',
+                    marker: { 
+                        color: areaCounts, 
+                        colorscale: 'Reds', 
+                        reversescale: false,
+                        borderRadius: 4 
+                    }
+                };
+                Plotly.newPlot('chart-areas', [traceAreas], {
+                    ...layoutBase,
+                    margin: { t: 10, r: 10, b: 40 },
+                    yaxis: { automargin: true },
+                    xaxis: { gridcolor: gridColor, zerolinecolor: gridColor }
+                }, {responsive: true, displayModeBar: false});
+            })
+            .catch(error => console.error('Error fetching data:', error));
+        }
+
+        document.getElementById('apply-filters').addEventListener('click', loadData);
+
+        // Quick Date Logic
+        document.querySelectorAll('.quick-date').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const days = this.dataset.days;
+                const endInput = document.getElementById('filter-end-date');
+                const startInput = document.getElementById('filter-start-date');
+                
+                if (days === 'all') {
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startInput.dataset.min);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startInput.dataset.min;
+                        endInput.value = startInput.dataset.max;
+                    }
+                } else {
+                    const maxDate = new Date(startInput.dataset.max);
+                    const startDate = new Date(maxDate);
+                    startDate.setDate(startDate.getDate() - parseInt(days));
+                    
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startDate.toISOString().split('T')[0]);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startDate.toISOString().split('T')[0];
+                        endInput.value = startInput.dataset.max;
+                    }
+                }
+                loadData();
+            });
+        });
+
+        // Initial load
+        loadData();
+    });
+</script>
+{% endblock %}

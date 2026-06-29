@@ -1,0 +1,44 @@
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Mac OS
+.DS_Store
+
+# IDEs
+.vscode/
+.idea/
+
+# Flask / Streamlit
+flask_debug.log
+.streamlit/secrets.toml
+
+# Databases and large data files
+*.db
+*.sqlite3
+*.csv
+database/*.db
+
+# Logs and debug
+*.log
+debug_resources.html
+
+# Secrets
+gemini_key.txt
+cookies.txt
+cookies2.txt
+
+# Trained models / Joblib dumps (too large for GitHub)
+*.joblib
+models/saved/*.joblib
+models/saved/*.json

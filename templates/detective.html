@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="max-w-4xl mx-auto space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{{ tr('AI Detective') }}</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">{{ tr('Natural Language Intelligence Query Engine') }}</p>
+        </div>
+        <div class="bg-gray-100 dark:bg-gray-800 px-4 py-2 rounded-lg flex space-x-2 border border-gray-200 dark:border-gray-700">
+            <span class="w-3 h-3 mt-1 rounded-full bg-emerald-500"></span>
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-300">Engine v1.0 Live</span>
+        </div>
+    </div>
+
+    <!-- AI Detective Interface -->
+    <div class="premium-card p-6 md:p-8 bg-gradient-to-br from-gray-900 to-gray-800 border-brand-500/30 shadow-xl shadow-brand-900/10 h-[600px] flex flex-col">
+        <div class="flex items-center justify-between mb-6">
+            <h3 class="text-xl font-bold text-white flex items-center">
+                <svg class="w-6 h-6 mr-2 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"></path></svg>
+                {{ tr('AI Terminal') }}
+            </h3>
+            <span class="text-xs font-mono text-brand-300 bg-brand-900/50 px-2 py-1 rounded">{{ tr('NLP to SQL') }}</span>
+        </div>
+        
+        <div id="ai-chat-history" class="flex-1 overflow-y-auto mb-6 p-6 bg-gray-950 rounded-2xl border border-gray-700 font-mono text-sm space-y-4 shadow-inner">
+            <div class="text-gray-400">
+                <span class="text-brand-400 font-bold">SYSTEM></span> Welcome to the AI Detective module. Query the active database using plain English.
+            </div>
+            <div class="text-gray-500 italic text-xs">Try: "Show me all violent crimes in Ahmedabad" or "Count thefts in Surat" or "What is the peak hour for fraud?"</div>
+        </div>
+
+        <form id="ai-chat-form" onsubmit="submitAiQuery(event)" class="relative mt-auto">
+            <input type="text" id="ai-query-input" class="w-full bg-gray-900 border-2 border-gray-700 text-white rounded-2xl pl-6 pr-16 py-4 focus:ring-0 focus:border-brand-500 placeholder-gray-500 text-lg transition-colors shadow-inner" placeholder="Type your query..." autocomplete="off">
+            <button type="submit" class="absolute right-3 top-3 p-2 bg-brand-600 text-white rounded-xl hover:bg-brand-500 transition-colors shadow-lg">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function submitAiQuery(e) {
+        e.preventDefault();
+        const input = document.getElementById('ai-query-input');
+        const query = input.value.trim();
+        if (!query) return;
+        
+        const history = document.getElementById('ai-chat-history');
+        
+        // Add User Message
+        history.innerHTML += `
+            <div class="text-gray-300 mt-4">
+                <span class="text-white font-bold">USER></span> ${query}
+            </div>
+        `;
+        input.value = '';
+        history.scrollTop = history.scrollHeight;
+        
+        // Show loading
+        const loadingId = 'loading-' + Date.now();
+        history.innerHTML += `
+            <div id="${loadingId}" class="text-brand-500 animate-pulse mt-2">
+                <span class="text-brand-400 font-bold">SYSTEM></span> Translating NLP to Pandas Query... executing against 5M records...
+            </div>
+        `;
+        history.scrollTop = history.scrollHeight;
+        
+        try {
+            const res = await fetch('/api/detective', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query })
+            });
+            const data = await res.json();
+            
+            document.getElementById(loadingId).remove();
+            
+            if (data.success) {
+                history.innerHTML += `
+                    <div class="text-emerald-400 mt-2">
+                        <span class="text-brand-400 font-bold">SYSTEM></span> ${data.message}
+                    </div>
+                `;
+                
+                if (data.type === 'table' && data.data && data.data.length > 0) {
+                    let tableHTML = `<div class="mt-3 overflow-x-auto rounded-lg border border-gray-800"><table class="min-w-full text-sm text-left text-gray-400">
+                        <thead class="text-gray-500 uppercase bg-gray-900 border-b border-gray-800">
+                            <tr><th class="px-4 py-3">Case ID</th><th class="px-4 py-3">Date</th><th class="px-4 py-3">Type</th><th class="px-4 py-3">Area</th></tr>
+                        </thead>
+                        <tbody class="divide-y divide-gray-800">`;
+                    data.data.forEach(row => {
+                        tableHTML += `<tr class="hover:bg-gray-800/50 transition-colors">
+                            <td class="px-4 py-3">${row.case_id}</td>
+                            <td class="px-4 py-3">${row.date}</td>
+                            <td class="px-4 py-3 text-white font-medium">${row.crime_type}</td>
+                            <td class="px-4 py-3">${row.area}</td>
+                        </tr>`;
+                    });
+                    tableHTML += `</tbody></table></div>`;
+                    history.innerHTML += tableHTML;
+                }
+            } else {
+                history.innerHTML += `
+                    <div class="text-rose-400 mt-2">
+                        <span class="text-brand-400 font-bold">SYSTEM></span> Error: ${data.message}
+                    </div>
+                `;
+            }
+        } catch (err) {
+            document.getElementById(loadingId).remove();
+            history.innerHTML += `
+                <div class="text-rose-400 mt-2">
+                    <span class="text-brand-400 font-bold">SYSTEM></span> Connection error. The Python backend might have crashed or the server is unavailable.
+                </div>
+            `;
+        }
+        history.scrollTop = history.scrollHeight;
+    }
+</script>
+{% endblock %}

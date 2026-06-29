@@ -6,14 +6,16 @@ import plotly.express as px
 import streamlit as st
 
 from utils import helpers as H
+from utils.translation import tr, tr_data
 
 
 def _zone_risk_table(df):
     """Build per-area risk profile from historical volume + violent share."""
-    g = df.groupby("area")
+    # Vectorized calculation to avoid slow pandas group-apply pattern
+    is_violent = df["category"] == "Violent"
     prof = pd.DataFrame({
-        "incidents": g.size(),
-        "violent": g.apply(lambda x: (x["category"] == "Violent").sum()),
+        "incidents": df.groupby("area", observed=True).size(),
+        "violent": is_violent.groupby(df["area"], observed=True).sum()
     })
     prof["violent_share"] = prof["violent"] / prof["incidents"]
     # composite risk = normalised volume + violent share
@@ -40,27 +42,41 @@ def _zone_risk_table(df):
 
 
 def render(df: pd.DataFrame):
-    st.markdown("## Resource Allocation")
-    H.how_to_use(
-        "Translate risk into deployment. Set the number of **available patrol "
-        "units** and the engine distributes them across zones proportional to each "
-        "zone's composite risk (incident volume + violent-crime share), guaranteeing "
-        "at least one unit to every zone. The table shows recommended units, peak "
-        "hours and priority per zone; the shift breakdown splits coverage across "
-        "Morning / Evening / Night. Download the full plan as CSV."
-    )
+    if df.empty:
+        st.warning(tr("No records found in the active dataset feed. Please upload a CSV file on the Command Center or select a different feed in the sidebar."))
+        return
+    st.markdown(f"## {tr('Resource Allocation')}")
+    lang = st.session_state.get("language", "English")
+
+    if lang == "ગુજરાતી":
+        how_to_use_text = (
+            "જોખમને વાસ્તવિક તૈનાતીમાં રૂપાંતરિત કરો. **ઉપલબ્ધ પેટ્રોલિંગ યુનિટ્સ** સેટ કરો અને સિસ્ટમ તેને દરેક "
+            "વિસ્તારના સંયુક્ત જોખમ (ગુનાખોરીનું પ્રમાણ + હિંસક ગુનાના હિસ્સા) ના પ્રમાણમાં વિભાજિત કરશે, અને દરેક વિસ્તારને "
+            "ઓછામાં ઓછું એક યુનિટ આપશે. કોષ્ટક ભલામણ કરેલ યુનિટ્સ, પીક કલાકો અને પ્રાથમિકતા દર્શાવે છે; શિફ્ટવાર વિભાજન "
+            "કવરેજને સવાર / સાંજ / રાત્રિમાં વિભાજિત કરે છે. યોજનાને CSV તરીકે ડાઉનલોડ કરો."
+        )
+    else:
+        how_to_use_text = (
+            "Translate risk into deployment. Set the number of **available patrol "
+            "units** and the engine distributes them across zones proportional to each "
+            "zone's composite risk (incident volume + violent-crime share), guaranteeing "
+            "at least one unit to every zone. The table shows recommended units, peak "
+            "hours and priority per zone; the shift breakdown splits coverage across "
+            "Morning / Evening / Night. Download the full plan as CSV."
+        )
+    H.how_to_use(how_to_use_text)
 
     # ---- advanced filtering ----
-    with st.expander("Filter Data for Resource Allocation", expanded=False):
+    with st.expander(tr("Filter Data for Resource Allocation"), expanded=False):
         f1, f2 = st.columns(2)
         min_d, max_d = df["date"].min().date(), df["date"].max().date()
         with f1:
-            dr = st.date_input("Date range", value=(min_d, max_d),
+            dr = st.date_input(tr("Date range"), value=(min_d, max_d),
                                min_value=min_d, max_value=max_d, key="res_date_range")
         with f2:
-            categories = st.multiselect("Crime Categories",
+            categories = st.multiselect(tr("Crime Categories"),
                                        ["Violent", "Theft", "Other"],
-                                       default=[], key="res_categories")
+                                       default=[], key="res_categories", format_func=tr)
 
     fdf = df.copy()
     if isinstance(dr, (tuple, list)) and len(dr) == 2:
@@ -70,14 +86,14 @@ def render(df: pd.DataFrame):
         fdf = fdf[fdf["category"].isin(categories)]
 
     if fdf.empty:
-        st.warning("No records match the current filters.")
+        st.warning(tr("No records match the current filters."))
         return
 
     prof = _zone_risk_table(fdf)
 
     c1, c2 = st.columns([1, 2])
     with c1:
-        units = st.slider("Available patrol units", 5, 120, 40, step=1)
+        units = st.slider(tr("Available patrol units"), 5, 120, 40, step=1)
     with c2:
         st.markdown("<br>", unsafe_allow_html=True)
 
@@ -99,11 +115,8 @@ def render(df: pd.DataFrame):
     # priority ranking
     prof["priority"] = range(1, n_zones + 1)
 
-    # coverage estimate: assume each unit covers a fixed incident-load capacity
+    # coverage estimate
     incident_load = prof["incidents"].sum()
-    capacity_per_unit = incident_load / max(units, 1) * units
-    # simple heuristic: coverage scales with units vs an "ideal" of ~1 unit per
-    # 250 incidents/2yr
     ideal_units = max(1, int(incident_load / 250))
     coverage = min(100, units / ideal_units * 100)
 
@@ -121,19 +134,29 @@ def render(df: pd.DataFrame):
     # ---- allocation table ----
     H.section_header("Deployment Plan")
     show = prof[["area", "risk_level", "units", "peak_hours", "priority"]].copy()
-    show.columns = ["Zone", "Risk Level", "Recommended Units",
-                    "Peak Hours", "Priority"]
+    
+    # Translate values in show copy
+    show["area"] = show["area"].map(tr_data)
+    show["risk_level"] = show["risk_level"].map(tr_data)
+    
+    if lang == "ગુજરાતી":
+        show.columns = ["ઝોન / વિસ્તાર", "જોખમ સ્તર", "ભલામણ કરેલ એકમો", "પીક સમય (કલાકો)", "અગ્રતા"]
+    else:
+        show.columns = ["Zone", "Risk Level", "Recommended Units", "Peak Hours", "Priority"]
 
     def _style(row):
+        rl_col = "Risk Level" if lang == "English" else "જોખમ સ્તર"
+        rl_val = row[rl_col]
+        rl = "HIGH" if rl_val in ("HIGH", "ઉચ્ચ") else ("MEDIUM" if rl_val in ("MEDIUM", "મધ્યમ") else "LOW")
         c = {"HIGH": "#ef444433", "MEDIUM": "#f59e0b33",
-             "LOW": "#22c55e22"}.get(row["Risk Level"], "")
+             "LOW": "#22c55e22"}.get(rl, "")
         return [f"background-color:{c}"] * len(row)
 
     st.dataframe(show.style.apply(_style, axis=1),
                  use_container_width=True, hide_index=True, height=430)
 
     csv = show.to_csv(index=False).encode()
-    st.download_button("Download deployment plan (CSV)", csv,
+    st.download_button(tr("Download deployment plan (CSV)"), csv,
                        file_name="crimeiq_deployment_plan.csv",
                        mime="text/csv")
 
@@ -152,19 +175,28 @@ def render(df: pd.DataFrame):
         share = shift_share.get(shift, 0)
         shift_units = int(round(units * share))
         with col:
+            val_text = f"{shift_units} units" if lang == "English" else f"{shift_units} યુનિટ્સ"
             st.markdown(
                 H.glass_card(f"{shift} Shift",
-                             f"{shift_units} units",
+                             val_text,
                              delta=f"{share*100:.0f}% of incidents",
                              risk="medium"),
                 unsafe_allow_html=True)
 
     # ---- priority bar viz ----
     H.section_header("Zone Priority Overview")
-    fig = px.bar(prof.sort_values("risk"), x="risk", y="area",
+    plot_prof = prof.copy()
+    plot_prof["area"] = plot_prof["area"].map(tr_data)
+    plot_prof["risk_level"] = plot_prof["risk_level"].map(tr_data)
+    
+    color_map = {
+        "HIGH": "#ef4444", "MEDIUM": "#f59e0b", "LOW": "#22c55e",
+        "ઉચ્ચ": "#ef4444", "મધ્યમ": "#f59e0b", "નીચું": "#22c55e"
+    }
+    
+    fig = px.bar(plot_prof.sort_values("risk"), x="risk", y="area",
                  orientation="h", color="risk_level",
-                 color_discrete_map={"HIGH": "#ef4444", "MEDIUM": "#f59e0b",
-                                     "LOW": "#22c55e"})
-    fig.update_layout(height=400, xaxis_title="Composite Risk", yaxis_title="",
+                 color_discrete_map=color_map)
+    fig.update_layout(height=400, xaxis_title=tr("Composite Risk"), yaxis_title="",
                       **H.plotly_template())
     st.plotly_chart(fig, use_container_width=True)

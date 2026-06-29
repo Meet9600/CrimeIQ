@@ -1,0 +1,426 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">Anomaly Detection</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">Isolation Forest engine for finding statistical irregularities.</p>
+        </div>
+    </div>
+
+    <!-- Filters & Settings -->
+    <div class="premium-card p-6">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Scan Configuration') }}</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+            <div>
+                <div class="flex justify-between items-center mb-1">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300">{{ tr('Start Date') }}</label>
+                    <div class="flex space-x-1 text-xs">
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-days="7">1W</button>
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-days="30">1M</button>
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-days="365">1Y</button>
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-1 py-0.5 rounded transition-colors" data-days="all">All</button>
+                    </div>
+                </div>
+                <input type="date" id="scan-start" value="{{ min_date }}" data-min="{{ min_date }}" data-max="{{ max_date }}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 mt-6 md:mt-0">{{ tr('End Date') }}</label>
+                <input type="date" id="scan-end" value="{{ max_date }}" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Area / Zone</label>
+                <select id="scan-area" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                    <option value="All">{{ tr('All Areas') }}</option>
+                    {% for a in areas %}
+                    <option value="{{ a }}">{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <div class="mt-6">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Detection Sensitivity (<span id="sens-val">3</span>%)</label>
+            <div class="flex items-center space-x-4">
+                <input type="range" id="scan-sensitivity" min="0.01" max="0.12" step="0.01" value="0.03" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700 accent-brand-600">
+                <button id="run-scan" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2.5 rounded-lg font-bold transition-colors shadow-sm flex items-center shrink-0">
+                    <i class="fa-solid fa-radar flex-shrink-0 mr-2"></i>
+                    <span id="btn-text">{{ tr('Run Scan') }}</span>
+                    <div id="btn-spinner" class="hidden ml-2 animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                </button>
+            </div>
+            <p class="text-xs text-gray-500 mt-2">Higher sensitivity flags more anomalies but may increase noise.</p>
+        </div>
+    </div>
+
+    <!-- Results Section -->
+    <div id="results-section" class="hidden space-y-8">
+        
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="glass-panel p-4 rounded-xl flex flex-col justify-center items-center text-center shadow-sm relative overflow-hidden border border-gray-200 dark:border-gray-700">
+                <div class="absolute top-0 w-full h-1 bg-blue-500"></div>
+                <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Days Analysed</span>
+                <span id="kpi-days" class="text-2xl font-extrabold text-gray-900 dark:text-white">-</span>
+            </div>
+            <div class="glass-panel p-4 rounded-xl flex flex-col justify-center items-center text-center shadow-sm relative overflow-hidden border border-gray-200 dark:border-gray-700">
+                <div id="kpi-anom-strip" class="absolute top-0 w-full h-1 bg-red-500"></div>
+                <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Anomalies Found</span>
+                <span id="kpi-anom" class="text-2xl font-extrabold text-red-600 dark:text-red-400">-</span>
+            </div>
+            <div class="glass-panel p-4 rounded-xl flex flex-col justify-center items-center text-center shadow-sm relative overflow-hidden border border-gray-200 dark:border-gray-700">
+                <div class="absolute top-0 w-full h-1 bg-amber-500"></div>
+                <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Sensitivity</span>
+                <span id="kpi-sens" class="text-2xl font-extrabold text-gray-900 dark:text-white">-</span>
+            </div>
+            <div class="glass-panel p-4 rounded-xl flex flex-col justify-center items-center text-center shadow-sm relative overflow-hidden border border-gray-200 dark:border-gray-700">
+                <div class="absolute top-0 w-full h-1 bg-purple-500"></div>
+                <span class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1">Max Deviation</span>
+                <span id="kpi-max" class="text-2xl font-extrabold text-gray-900 dark:text-white">-</span>
+            </div>
+        </div>
+
+        <!-- Time Series -->
+        <div class="premium-card p-6">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">Daily Incident Volume (Anomalies in Red)</h3>
+            <div id="chart-timeseries" class="h-[360px] w-full"></div>
+        </div>
+
+        <!-- Export & Transfer Section -->
+        <div class="premium-card p-6 border-l-4 border-l-brand-500 bg-white dark:bg-gray-800">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-2 flex items-center">
+                <i class="fa-solid fa-file-export text-brand-500 mr-2 flex-shrink-0"></i> Export & Transfer Report to Investigation Officer
+            </h3>
+            <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Transfer all flagged anomalies and alerts directly to an assigned case officer. A formal law enforcement PDF copy is automatically logged to reports.</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">{{ tr('Officer Name') }}</label>
+                    <input type="text" id="officer-name" placeholder="e.g. Inspector G. Patel" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Rank / Designation</label>
+                    <input type="text" id="officer-rank" placeholder="e.g. Police Inspector (PI)" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Department / Commissionerate</label>
+                    <input type="text" id="officer-dept" placeholder="e.g. Crime Branch Commissionerate" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5">
+                </div>
+            </div>
+            
+            <div class="mb-4">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Transfer Notes & Instructions</label>
+                <textarea id="transfer-notes" placeholder="Specify any tactical directives, patrol increases, or immediate investigation targets..." rows="2" class="w-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block p-2.5"></textarea>
+            </div>
+            
+            <div class="flex items-center space-x-4">
+                <button id="export-pdf-btn" type="button" class="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-lg font-bold transition-colors shadow-sm flex items-center justify-center">
+                    <i class="fa-solid fa-file-pdf mr-2"></i> Export & Transfer Report
+                </button>
+                <span id="export-loading-spinner" class="hidden animate-spin rounded-full h-5 w-5 border-b-2 border-brand-500"></span>
+            </div>
+            
+            <div id="export-success" class="hidden mt-3 p-3 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg text-sm text-green-800 dark:text-green-400 font-semibold flex items-center">
+                <i class="fa-solid fa-check-circle mr-2 text-green-600 dark:text-green-400"></i> Anomaly report successfully transferred and logged to database!
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Active Alerts -->
+            <div>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center">
+                    <i class="fa-solid fa-bell text-red-500 mr-2"></i> Active Alerts
+                </h3>
+                <div id="alerts-container" class="space-y-3">
+                    <!-- Alerts injected here -->
+                </div>
+            </div>
+            
+            <!-- Historical Log -->
+            <div>
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4 flex items-center">
+                    <i class="fa-solid fa-list text-brand-500 mr-2"></i> Historical Log
+                </h3>
+                <div class="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
+                    <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-800 dark:text-gray-400">
+                            <tr>
+                                <th scope="col" class="px-6 py-3">Date</th>
+                                <th scope="col" class="px-6 py-3">Area</th>
+                                <th scope="col" class="px-6 py-3">Incidents</th>
+                                <th scope="col" class="px-6 py-3">Deviation</th>
+                            </tr>
+                        </thead>
+                        <tbody id="log-tbody">
+                            <!-- Rows injected here -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const slider = document.getElementById('scan-sensitivity');
+        const sensVal = document.getElementById('sens-val');
+        
+        slider.addEventListener('input', function() {
+            sensVal.textContent = (this.value * 100).toFixed(0);
+        });
+
+        const runBtn = document.getElementById('run-scan');
+        const btnText = document.getElementById('btn-text');
+        const btnSpinner = document.getElementById('btn-spinner');
+        const resultsSection = document.getElementById('results-section');
+        
+        // Quick Date Logic
+        document.querySelectorAll('.quick-date').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const days = this.dataset.days;
+                const endInput = document.getElementById('scan-end');
+                const startInput = document.getElementById('scan-start');
+                
+                if (days === 'all') {
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startInput.dataset.min);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startInput.dataset.min;
+                        endInput.value = startInput.dataset.max;
+                    }
+                } else {
+                    const maxDate = new Date(startInput.dataset.max);
+                    const startDate = new Date(maxDate);
+                    startDate.setDate(startDate.getDate() - parseInt(days));
+                    
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startDate.toISOString().split('T')[0]);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startDate.toISOString().split('T')[0];
+                        endInput.value = startInput.dataset.max;
+                    }
+                }
+            });
+        });
+        
+        runBtn.addEventListener('click', function() {
+            btnText.textContent = "Scanning...";
+            btnSpinner.classList.remove('hidden');
+            runBtn.disabled = true;
+            
+            const payload = {
+                start_date: document.getElementById('scan-start').value,
+                end_date: document.getElementById('scan-end').value,
+                area: document.getElementById('scan-area').value,
+                sensitivity: document.getElementById('scan-sensitivity').value
+            };
+            
+            fetch('/api/anomalies_data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                btnText.textContent = "Run Scan";
+                btnSpinner.classList.add('hidden');
+                runBtn.disabled = false;
+                
+                if(data.error) {
+                    alert(data.error);
+                    return;
+                }
+                
+                resultsSection.classList.remove('hidden');
+                
+                // Update KPIs
+                document.getElementById('kpi-days').textContent = data.kpis.days_analysed;
+                document.getElementById('kpi-anom').textContent = data.kpis.anomalies_found;
+                document.getElementById('kpi-sens').textContent = data.kpis.sensitivity + '%';
+                document.getElementById('kpi-max').textContent = data.kpis.max_deviation + '/100';
+                
+                if(data.kpis.anomalies_found === 0) {
+                    document.getElementById('kpi-anom-strip').className = "absolute top-0 w-full h-1 bg-green-500";
+                    document.getElementById('kpi-anom').className = "text-2xl font-extrabold text-green-600 dark:text-green-400";
+                } else {
+                    document.getElementById('kpi-anom-strip').className = "absolute top-0 w-full h-1 bg-red-500";
+                    document.getElementById('kpi-anom').className = "text-2xl font-extrabold text-red-600 dark:text-red-400";
+                }
+
+                // Plot Time Series
+                const isDark = document.documentElement.classList.contains('dark');
+                const textColor = isDark ? '#94a3b8' : '#64748b'; 
+                const gridColor = isDark ? '#334155' : '#e2e8f0';
+                
+                const traceMain = {
+                    x: data.timeseries.x,
+                    y: data.timeseries.y,
+                    mode: 'lines',
+                    line: { color: '#3b82f6', width: 2 },
+                    name: 'Daily Total'
+                };
+                
+                const traceAnom = {
+                    x: data.timeseries.anom_x,
+                    y: data.timeseries.anom_y,
+                    mode: 'markers',
+                    marker: { color: '#ef4444', size: 12, symbol: 'x' },
+                    name: 'Anomaly'
+                };
+                
+                Plotly.newPlot('chart-timeseries', [traceMain, traceAnom], {
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: textColor, family: 'Inter' },
+                    margin: { t: 10, b: 40, l: 40, r: 10 },
+                    xaxis: { gridcolor: gridColor },
+                    yaxis: { gridcolor: gridColor },
+                    showlegend: true,
+                    legend: { orientation: 'h', y: 1.1 }
+                }, {responsive: true, displayModeBar: false});
+
+                // Populate Alerts
+                const alertsContainer = document.getElementById('alerts-container');
+                alertsContainer.innerHTML = '';
+                
+                if(data.alerts.length === 0) {
+                    alertsContainer.innerHTML = `<div class="p-4 text-sm text-green-800 rounded-lg bg-green-50 dark:bg-gray-800 dark:text-green-400 border border-green-200 dark:border-green-800">No anomalies detected at the current sensitivity.</div>`;
+                } else {
+                    data.alerts.forEach(a => {
+                        let badgeColor = 'bg-amber-500';
+                        if(a.severity === 'HIGH') badgeColor = 'bg-red-500';
+                        if(a.severity === 'CRITICAL') badgeColor = 'bg-purple-600';
+                        
+                        const el = document.createElement('div');
+                        el.className = "bg-white dark:bg-gray-800 border-l-4 border-l-red-500 border border-gray-200 dark:border-gray-700 rounded-lg p-4 shadow-sm";
+                        const formattedDate = a.date ? a.date.split('-').reverse().join('-') : '';
+                        el.innerHTML = `
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="font-bold text-gray-900 dark:text-white">${a.area}</span>
+                                <span class="px-2 py-0.5 rounded text-xs font-bold text-white ${badgeColor}">${a.severity}</span>
+                            </div>
+                            <div class="text-sm text-gray-500 dark:text-gray-400">
+                                ${formattedDate} &nbsp;·&nbsp; ${a.incidents} incidents<br>
+                                Dominant: ${a.crime} &nbsp;·&nbsp; Deviation score: <b class="text-red-500">${a.score}/100</b>
+                            </div>
+                        `;
+                        alertsContainer.appendChild(el);
+                    });
+                }
+                
+                // Populate Log Table
+                const tbody = document.getElementById('log-tbody');
+                tbody.innerHTML = '';
+                
+                if(data.log.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center">Log is empty.</td></tr>`;
+                } else {
+                    data.log.forEach(r => {
+                        const tr = document.createElement('tr');
+                        tr.className = "bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600";
+                        const formattedDate = r.date ? r.date.split('-').reverse().join('-') : '';
+                        tr.innerHTML = `
+                            <td class="px-6 py-4">${formattedDate}</td>
+                            <td class="px-6 py-4 font-medium text-gray-900 dark:text-white">${r.area}</td>
+                            <td class="px-6 py-4">${r.incidents}</td>
+                            <td class="px-6 py-4"><span class="font-bold text-red-500">${r.score}/100</span></td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+
+            })
+            .catch(err => {
+                console.error(err);
+                btnText.textContent = "Run Scan";
+                btnSpinner.classList.add('hidden');
+                runBtn.disabled = false;
+                alert("An error occurred running the scan.");
+            });
+        });
+
+        // PDF Export Handler
+        const exportBtn = document.getElementById('export-pdf-btn');
+        const exportSpinner = document.getElementById('export-loading-spinner');
+        const exportSuccess = document.getElementById('export-success');
+        
+        exportBtn.addEventListener('click', function() {
+            exportBtn.disabled = true;
+            exportSpinner.classList.remove('hidden');
+            
+            const payload = {
+                officer_name: document.getElementById('officer-name').value || 'Not Specified',
+                officer_rank: document.getElementById('officer-rank').value || 'Not Specified',
+                officer_dept: document.getElementById('officer-dept').value || 'Not Specified',
+                notes: document.getElementById('transfer-notes').value || '',
+                start_date: document.getElementById('scan-start').value,
+                end_date: document.getElementById('scan-end').value,
+                area: document.getElementById('scan-area').value,
+                sensitivity: document.getElementById('scan-sensitivity').value
+            };
+            
+            fetch('/api/export_anomalies_pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(res => {
+                if(!res.ok) throw new Error("Failed to generate and transfer report.");
+                const disposition = res.headers.get('Content-Disposition') || '';
+                const filenameMatch = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i);
+                const serverFilename = filenameMatch ? decodeURIComponent(filenameMatch[1].replace(/"/g, '')) : '';
+                return res.blob().then(blob => ({ blob, serverFilename }));
+            })
+            .then(({ blob, serverFilename }) => {
+                // Ensure correct PDF MIME type for the Blob
+                const pdfBlob = new Blob([blob], { type: 'application/pdf' });
+                const url = window.URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                
+                // Sanitize filename and fallback if no alphanumeric chars
+                let safeName = payload.officer_name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+                // Remove consecutive underscores and clean edges
+                safeName = safeName.replace(/_+/g, '_').replace(/^_+|_+$/g, '');
+                if (!safeName) {
+                    safeName = 'officer';
+                }
+                
+                let filename = serverFilename || `anomaly_transfer_report_${safeName}.pdf`;
+                if (!filename.toLowerCase().endsWith('.pdf')) {
+                    filename += '.pdf';
+                }
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+                
+                exportSuccess.classList.remove('hidden');
+                setTimeout(() => {
+                    exportSuccess.classList.add('hidden');
+                }, 5000);
+                
+                exportBtn.disabled = false;
+                exportSpinner.classList.add('hidden');
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Error exporting PDF: " + err.message);
+                exportBtn.disabled = false;
+                exportSpinner.classList.add('hidden');
+            });
+        });
+    });
+</script>
+{% endblock %}

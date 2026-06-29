@@ -1,0 +1,474 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-8 animate-slide-up">
+    <!-- Page Header -->
+    <div class="flex justify-between items-center">
+        <div>
+            <h2 class="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">{{ tr('Resource Allocation') }}</h2>
+            <p class="text-gray-500 dark:text-gray-400 mt-1 font-medium">Data-driven patrol deployment and shift planning.</p>
+        </div>
+        <div id="forecast-badge" class="hidden flex items-center gap-2 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-700 dark:text-indigo-400 px-4 py-2 rounded-lg border border-indigo-200 dark:border-indigo-800">
+            <svg class="w-5 h-5 animate-pulse" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            <span class="text-sm font-bold">AI Predictive Engine Active (24-Month Trailing ML Allocation)</span>
+        </div>
+    </div>
+
+    <!-- Filters Section -->
+    <div class="premium-card p-6 z-10 relative">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Date Range -->
+            <div class="lg:col-span-6 flex flex-col justify-end">
+                <div class="w-full flex items-end justify-between mb-2">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 leading-none pl-2.5">{{ tr('Deployment Range') }}</label>
+                    <div class="flex space-x-1 text-[11px]">
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors whitespace-nowrap leading-none" data-days="1">Tomorrow</button>
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors whitespace-nowrap leading-none" data-days="7">Next 7 Days</button>
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors whitespace-nowrap leading-none" data-days="30">Next Month</button>
+                        <button class="quick-date text-brand-600 hover:bg-brand-50 dark:hover:bg-brand-900/30 px-2 py-0.5 rounded transition-colors whitespace-nowrap leading-none" data-days="all">All Data</button>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2 h-[42px] w-full">
+                    <input type="date" id="filter-start-date" value="{{ min_date }}" data-min="{{ min_date }}" data-max="{{ max_date }}" class="w-full h-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block px-2.5">
+                    <span class="text-gray-500 text-sm font-medium">{{ tr('to') }}</span>
+                    <input type="date" id="filter-end-date" value="{{ max_date }}" class="w-full h-full bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block px-2.5">
+                </div>
+            </div>
+            
+            <!-- Crime Category -->
+            <div class="lg:col-span-3 flex flex-col justify-end">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 leading-none mb-2 w-full text-left pl-2.5">{{ tr('Crime Category') }}</label>
+                <select id="filter-category" class="w-full h-[42px] bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block px-2.5">
+                    <option value="">{{ tr('All Categories') }}</option>
+                    {% for cat in categories %}
+                    <option value="{{ cat }}">{{ cat }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <!-- Target Area -->
+            <div class="lg:col-span-3 flex flex-col justify-end">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 leading-none mb-2 w-full text-left pl-2.5">{{ tr('Target Area') }}</label>
+                <select id="filter-area" class="w-full h-[42px] bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-brand-500 focus:border-brand-500 block px-2.5">
+                    <option value="">{{ tr('All Areas') }}</option>
+                    {% for a in areas %}
+                    <option value="{{ a }}">{{ a }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Scenario Testing (What-If Analysis) -->
+        <div class="mt-6 pt-6 border-t border-gray-200 dark:border-gray-700">
+            <div class="flex items-center mb-4">
+                <svg class="w-5 h-5 text-purple-600 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+                <h4 class="text-sm font-bold text-gray-900 dark:text-white">{{ tr('Scenario Testing (Event Override)') }}</h4>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-end">
+                <div class="lg:col-span-4 flex items-center h-[42px]">
+                    <label class="inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="event-override-toggle" class="sr-only peer">
+                        <div class="relative w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-purple-300 dark:peer-focus:ring-purple-800 rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-gray-600 peer-checked:bg-purple-600"></div>
+                        <span class="ms-3 text-sm font-medium text-gray-700 dark:text-gray-300">{{ tr('Enable Target Override') }}</span>
+                    </label>
+                </div>
+                <div class="lg:col-span-4 flex flex-col justify-end">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 leading-none mb-2 w-full text-left pl-2.5">{{ tr('Target Event Zone') }}</label>
+                    <select id="event-zone" class="w-full h-[42px] bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-purple-500 focus:border-purple-500 block px-2.5 opacity-50 cursor-not-allowed" disabled>
+                        {% for a in areas %}
+                        <option value="{{ a }}">{{ a }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="lg:col-span-4 flex flex-col justify-end">
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 leading-none mb-2 w-full text-left pl-2.5">{{ tr('Risk Multiplier') }}</label>
+                    <select id="event-multiplier" class="w-full h-[42px] bg-gray-50 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white text-sm rounded-lg focus:ring-purple-500 focus:border-purple-500 block px-2.5 opacity-50 cursor-not-allowed" disabled>
+                        <option value="1.5">{{ tr('Elevated (+50% Risk)') }}</option>
+                        <option value="2.0">{{ tr('High Alert (+100% Risk)') }}</option>
+                        <option value="3.0">{{ tr('Critical (+200% Risk)') }}</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Units Slider -->
+    <div class="premium-card p-6">
+        <div class="flex items-center justify-between mb-6">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ tr('Available Patrol Units') }}</h3>
+            <input id="units-display" type="number" min="1" max="10000" value="40" class="w-24 text-right text-2xl font-black text-brand-600 dark:text-brand-400 bg-transparent border-b-2 border-brand-500 focus:outline-none focus:border-brand-600 dark:bg-transparent dark:focus:border-brand-400 p-0 m-0 no-spinners">
+        </div>
+        <input id="units-slider" type="range" min="5" max="1000" value="40" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer dark:bg-gray-700">
+        <div class="flex justify-between text-xs text-gray-500 mt-2">
+            <span>5 {{ tr('units') }}</span>
+            <span>1000+ {{ tr('units') }}</span>
+        </div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="premium-card p-5">
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ tr('Patrol Units') }}</p>
+            <p id="kpi-units" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">--</p>
+        </div>
+        <div class="premium-card p-5">
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ tr('Zones Covered') }}</p>
+            <p id="kpi-zones" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">--</p>
+        </div>
+        <div class="premium-card p-5">
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ tr('Est. Coverage') }}</p>
+            <p id="kpi-coverage" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">--</p>
+        </div>
+        <div class="premium-card p-5">
+            <p class="text-sm font-medium text-gray-500 dark:text-gray-400">{{ tr('High-Risk Zones') }}</p>
+            <p id="kpi-highrisk" class="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">--</p>
+        </div>
+    </div>
+
+    <!-- Shift Breakdown -->
+    <div class="premium-card p-6">
+        <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Shift-wise Breakdown') }}</h3>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4" id="shift-container">
+            <!-- Dynamically populated -->
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Priority Chart -->
+        <div class="premium-card p-6">
+            <h3 class="text-lg font-bold text-gray-900 dark:text-white mb-4">{{ tr('Zone Priority Overview') }}</h3>
+            <div id="chart-priority" class="h-96 w-full"></div>
+        </div>
+
+        <!-- Deployment Table -->
+        <div class="premium-card flex flex-col h-full relative">
+            <div id="loading-overlay" class="absolute inset-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-50 flex items-center justify-center hidden rounded-xl">
+                <div class="flex flex-col items-center">
+                    <svg class="animate-spin h-10 w-10 text-brand-600 mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                    <p class="text-sm font-semibold text-gray-700 dark:text-gray-300 animate-pulse">Running Deployment Engine...</p>
+                </div>
+            </div>
+            <div class="p-6 border-b border-gray-200 dark:border-gray-800 flex justify-between items-center">
+                <h3 class="text-lg font-bold text-gray-900 dark:text-white">{{ tr('Deployment Plan') }}</h3>
+                <button id="download-pdf" class="bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded text-sm font-medium transition-colors flex items-center">
+                    <svg class="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                    Export PDF
+                </button>
+            </div>
+            <div class="overflow-y-auto max-h-96 flex-1">
+                <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+                    <thead class="bg-gray-50 dark:bg-gray-800/50 sticky top-0">
+                        <tr>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Priority') }}</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Zone') }}</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Level') }}</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Units') }}</th>
+                            <th scope="col" class="px-6 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ tr('Peak Time Blocks') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody id="allocation-tbody" class="bg-white dark:bg-darkcard divide-y divide-gray-200 dark:divide-gray-800">
+                        <!-- Dynamically populated -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const unitsSlider = document.getElementById('units-slider');
+        const unitsDisplay = document.getElementById('units-display');
+        
+        let updateTimeout = null;
+
+        function renderBadge(level) {
+            if(level === 'HIGH') return `<span class="px-2 py-1 rounded-full text-xs font-bold bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400">{{ tr('HIGH') }}</span>`;
+            if(level === 'MEDIUM') return `<span class="px-2 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">{{ tr('MEDIUM') }}</span>`;
+            return `<span class="px-2 py-1 rounded-full text-xs font-bold bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400">{{ tr('LOW') }}</span>`;
+        }
+
+        function getPayload(unitsOverride = null) {
+            const units = unitsOverride !== null ? parseInt(unitsOverride) : parseInt(unitsSlider.value);
+            const startDate = document.getElementById('filter-start-date').value;
+            const endDate = document.getElementById('filter-end-date').value;
+            const category = document.getElementById('filter-category').value;
+            const area = document.getElementById('filter-area').value;
+            
+            const eventToggle = document.getElementById('event-override-toggle').checked;
+            const eventZone = document.getElementById('event-zone').value;
+            const eventMultiplier = parseFloat(document.getElementById('event-multiplier').value);
+            
+            return {
+                units: units,
+                start_date: startDate,
+                end_date: endDate,
+                categories: category ? [category] : [],
+                area: area,
+                event_override: eventToggle,
+                event_zone: eventZone,
+                event_multiplier: eventMultiplier
+            };
+        }
+
+        function loadData(units) {
+            const overlay = document.getElementById('loading-overlay');
+            if (overlay) overlay.classList.remove('hidden');
+
+            fetch('/api/resources_data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(getPayload(units))
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (overlay) overlay.classList.add('hidden');
+                if(data.error) {
+                    alert(data.error);
+                    return;
+                }
+
+                // Update KPIs
+                document.getElementById('kpi-units').textContent = data.kpis.units;
+                document.getElementById('kpi-zones').textContent = data.kpis.zones;
+                document.getElementById('kpi-coverage').textContent = data.kpis.coverage.toFixed(0) + '%';
+                document.getElementById('kpi-highrisk').textContent = data.kpis.high_risk;
+                
+                // Show/hide Forecast badge
+                const forecastBadge = document.getElementById('forecast-badge');
+                if (forecastBadge) {
+                    if (data.kpis.is_forecast) {
+                        forecastBadge.classList.remove('hidden');
+                    } else {
+                        forecastBadge.classList.add('hidden');
+                    }
+                }
+
+                // Update Shifts
+                const shiftContainer = document.getElementById('shift-container');
+                shiftContainer.innerHTML = '';
+                data.shifts.forEach(s => {
+                    shiftContainer.innerHTML += `
+                        <div class="border border-gray-200 dark:border-gray-800 rounded-lg p-4 bg-gray-50 dark:bg-gray-800/50">
+                            <div class="flex justify-between items-center mb-2">
+                                <h4 class="font-bold text-gray-900 dark:text-white">${s.name}</h4>
+                                <span class="text-xs font-medium px-2 py-1 bg-white dark:bg-gray-700 rounded-full text-gray-500">${(s.share*100).toFixed(0)}% load</span>
+                            </div>
+                            <p class="text-2xl font-black text-brand-600 dark:text-brand-400">${s.units} <span class="text-sm font-medium text-gray-500">{{ tr('units') }}</span></p>
+                        </div>
+                    `;
+                });
+
+                // Update Table
+                const tbody = document.getElementById('allocation-tbody');
+                tbody.innerHTML = '';
+                data.allocations.forEach(r => {
+                    let bg = '';
+                    if(r.risk_level === 'HIGH') bg = 'bg-red-50 dark:bg-red-900/10';
+                    else if(r.risk_level === 'MEDIUM') bg = 'bg-amber-50 dark:bg-amber-900/10';
+                    else bg = 'bg-green-50 dark:bg-green-900/10';
+
+                    let overrideBadge = '';
+                    if(r.is_override) {
+                        overrideBadge = '<span class="ml-2 bg-purple-100 text-purple-800 text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wide border border-purple-200 dark:bg-purple-900/50 dark:text-purple-300 dark:border-purple-800">Override Active</span>';
+                        bg = 'bg-purple-50 dark:bg-purple-900/10'; // Highlight the entire row
+                    }
+
+                    tbody.innerHTML += `
+                        <tr class="${bg} hover:opacity-80 transition-opacity">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-gray-900 dark:text-white">#${r.priority}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white flex items-center">${r.area}${overrideBadge}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">${renderBadge(r.risk_level)}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-brand-600 dark:text-brand-400">${r.units}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 font-medium">
+                                ${
+                                    r.peak_hours === 'N/A' ? 'N/A' : 
+                                    r.peak_hours.split(', ').map(h => {
+                                        let hr = parseInt(h.split(':')[0]);
+                                        return `${String(hr).padStart(2, '0')}:00 - ${String((hr+1)%24).padStart(2, '0')}:00`;
+                                    }).join('<br>')
+                                }
+                            </td>
+                        </tr>
+                    `;
+                });
+
+                // Update Plotly
+                const isDark = document.documentElement.classList.contains('dark');
+                const textColor = isDark ? '#94a3b8' : '#64748b'; 
+
+                // Reverse for horizontal bar chart (top to bottom)
+                const rev = [...data.allocations].reverse();
+                const colors = rev.map(r => {
+                    if(r.risk_level === 'HIGH') return '#ef4444';
+                    if(r.risk_level === 'MEDIUM') return '#f59e0b';
+                    return '#22c55e';
+                });
+
+                const trace = {
+                    x: rev.map(r => r.risk),
+                    y: rev.map(r => r.area),
+                    type: 'bar',
+                    orientation: 'h',
+                    marker: { color: colors, borderRadius: 2 }
+                };
+
+                Plotly.newPlot('chart-priority', [trace], {
+                    paper_bgcolor: 'rgba(0,0,0,0)',
+                    plot_bgcolor: 'rgba(0,0,0,0)',
+                    font: { color: textColor, family: 'Inter' },
+                    margin: { t: 10, b: 40, r: 20 },
+                    yaxis: { automargin: true },
+                    xaxis: { title: 'Composite Risk', showgrid: false, zeroline: false }
+                }, {responsive: true, displayModeBar: false});
+            })
+            .catch(err => {
+                const overlay = document.getElementById('loading-overlay');
+                if (overlay) overlay.classList.add('hidden');
+                console.error("Error loading resources:", err);
+                alert("There was an error connecting to the server. Please check the terminal for Python errors.");
+            });
+        }
+
+        // Auto-apply filters when inputs change
+        document.getElementById('filter-category').addEventListener('change', () => {
+            loadData(parseInt(unitsDisplay.value));
+        });
+        document.getElementById('filter-area').addEventListener('change', () => {
+            loadData(parseInt(unitsDisplay.value));
+        });
+        document.getElementById('filter-start-date').addEventListener('change', () => {
+            loadData(parseInt(unitsDisplay.value));
+        });
+        document.getElementById('filter-end-date').addEventListener('change', () => {
+            loadData(parseInt(unitsDisplay.value));
+        });
+
+        document.getElementById('download-pdf').addEventListener('click', function() {
+            fetch('/api/export_deployment_pdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(getPayload())
+            })
+            .then(res => {
+                if(!res.ok) throw new Error("Export failed");
+                return res.blob();
+            })
+            .then(blob => {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'crimeiq_deployment_plan.pdf';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                window.URL.revokeObjectURL(url);
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Failed to export PDF");
+            });
+        });
+
+        // Scenario Testing Event Listeners
+        const eventToggle = document.getElementById('event-override-toggle');
+        const eventZone = document.getElementById('event-zone');
+        const eventMultiplier = document.getElementById('event-multiplier');
+
+        eventToggle.addEventListener('change', (e) => {
+            const isChecked = e.target.checked;
+            eventZone.disabled = !isChecked;
+            eventMultiplier.disabled = !isChecked;
+            
+            if(isChecked) {
+                eventZone.classList.remove('opacity-50', 'cursor-not-allowed');
+                eventMultiplier.classList.remove('opacity-50', 'cursor-not-allowed');
+            } else {
+                eventZone.classList.add('opacity-50', 'cursor-not-allowed');
+                eventMultiplier.classList.add('opacity-50', 'cursor-not-allowed');
+            }
+            loadData(parseInt(unitsDisplay.value));
+        });
+
+        eventZone.addEventListener('change', () => loadData(parseInt(unitsDisplay.value)));
+        eventMultiplier.addEventListener('change', () => loadData(parseInt(unitsDisplay.value)));
+
+        unitsSlider.addEventListener('input', function(e) {
+            unitsDisplay.value = e.target.value;
+            if(updateTimeout) clearTimeout(updateTimeout);
+            updateTimeout = setTimeout(() => {
+                loadData(e.target.value);
+            }, 100); // 100ms debounce
+        });
+
+        unitsDisplay.addEventListener('input', function(e) {
+            let val = parseInt(e.target.value);
+            if (isNaN(val) || val < 1) val = 1;
+            unitsSlider.value = val;
+            if(updateTimeout) clearTimeout(updateTimeout);
+            updateTimeout = setTimeout(() => {
+                loadData(val);
+            }, 500); // slightly longer debounce for typing
+        });
+
+        // Check for URL parameters from Anomaly links
+        const params = new URLSearchParams(window.location.search);
+        if(params.has('category')) {
+            const cat = document.getElementById('filter-category');
+            if(cat) {
+                const opts = Array.from(cat.options).map(o => o.value);
+                if(opts.includes(params.get('category'))) {
+                    cat.value = params.get('category');
+                }
+            }
+        }
+        if(params.has('date')) {
+            const d = params.get('date');
+            document.getElementById('filter-start-date').value = d;
+            document.getElementById('filter-end-date').value = d;
+        }
+
+        // Quick Date Logic
+        document.querySelectorAll('.quick-date').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                const days = this.dataset.days;
+                const endInput = document.getElementById('filter-end-date');
+                const startInput = document.getElementById('filter-start-date');
+                
+                if (days === 'all') {
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(startInput.dataset.min);
+                        endInput._flatpickr.setDate(startInput.dataset.max);
+                    } else {
+                        startInput.value = startInput.dataset.min;
+                        endInput.value = startInput.dataset.max;
+                    }
+                } else {
+                    const today = new Date();
+                    const endDate = new Date(today);
+                    endDate.setDate(today.getDate() + parseInt(days));
+                    
+                    if (startInput._flatpickr) {
+                        startInput._flatpickr.setDate(today.toISOString().split('T')[0]);
+                        endInput._flatpickr.setDate(endDate.toISOString().split('T')[0]);
+                    } else {
+                        startInput.value = today.toISOString().split('T')[0];
+                        endInput.value = endDate.toISOString().split('T')[0];
+                    }
+                }
+                loadData(parseInt(unitsDisplay.value));
+            });
+        });
+
+        // Initial Load
+        loadData(parseInt(unitsDisplay.value));
+    });
+</script>
+{% endblock %}
